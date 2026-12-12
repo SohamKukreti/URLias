@@ -73,6 +73,14 @@ Currently Supports firefox and chromium based browsers (checkout firefox branch 
 - **Editing:** Directly edit the URL in the list. Changes are saved automatically.
 - **Deleting:** Click the delete button next to an alias or collection to remove it.
 
+## Contributing
+
+URLias is part of **OSDC Winter of Code 2026**. First-timers are welcome.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+2. Pick an issue labelled [`woc`](https://github.com/SohamKukreti/URLias/issues?q=is%3Aissue+is%3Aopen+label%3Awoc) (start with [`good first issue`](https://github.com/SohamKukreti/URLias/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)).
+3. Get it assigned, then open a pull request.
+
 ## TODO
 
 1. **Support for Streaming Services:**  

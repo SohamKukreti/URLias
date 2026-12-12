@@ -1,0 +1,16 @@
+# Build and release files
+*.zip
+*.crx
+*.xpi
+
+# Logs
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependencies
+node_modules/
