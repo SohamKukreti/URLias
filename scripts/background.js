@@ -123,9 +123,6 @@ chrome.commands.onCommand.addListener(async(command) => {
   try {
     const {aliases, aliasUsage, searchTrigger} = await loadStorageData();
     const target = getMostFrequentlyUsedAliases(aliases, aliasUsage,3)[index];
-    console.log(target);
-        if(!target) return;
-        handleAlias(target.name, aliases, searchTrigger, true);
     }catch (error) {
         console.error("Error handling shortcut command:", error);
     }
