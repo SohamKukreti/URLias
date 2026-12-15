@@ -174,8 +174,10 @@ export async function incrementAliasUsage(aliasName) {
   }
 
   export function normalizeUrl(url) {
-    // "localhost:3000" parses as scheme "localhost:", so catch host:port first
-    const isHostPort = /^([^\/?#:@\s]+|\[[^\]]+\]):\d+(?:[\/?#]|$)/.test(url);
+    // "localhost:3000" parses as scheme "localhost:", so catch host:port first.
+    // The part before ":" must look like a host, so "tel:5551234" stays a scheme.
+    const isHostPort =
+      /^(localhost|[^\/?#:@\s]+\.[^\/?#:@\s]+|\[[^\]]+\]):\d{1,5}(?:[\/?#]|$)/i.test(url);
     if (!isHostPort) {
       try {
         new URL(url);
