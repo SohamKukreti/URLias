@@ -113,3 +113,21 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
     console.error("Error handling omnibox input:", error);
   }
 });
+
+//Command shortcuts for quick access to most-used aliases
+chrome.commands.onCommand.addListener(async(command) => {
+    //getting aliases, collections and aliasUsage from storage
+    const { aliases, collections, aliasUsage } = await loadStorageData();
+    const mostUsedAliases = getMostFrequentlyUsedAliases(aliases, aliasUsage, 5);
+
+    //match the command to the corresponding most-used alias
+    if(command == "quick-alias-1"){
+      handleAlias(mostUsedAliases[0].name, aliases, "", true);
+    }
+    if(command == "quick-alias-2"){
+      handleAlias(mostUsedAliases[1].name, aliases, "", true);
+    }
+    if(command == "quick-alias-3"){
+      handleAlias(mostUsedAliases[2].name, aliases, "", true);
+    }
+});
