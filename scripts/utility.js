@@ -162,10 +162,28 @@ export async function incrementAliasUsage(aliasName) {
   
   /* ---------- url normalization ---------- */
   
+  const KNOWN_SCHEMES = new Set([
+    "http:", "https:", "file:", "ftp:", "mailto:",
+    "chrome:", "chrome-extension:", "edge:", "about:", "view-source:",
+  ]);
+  function isLocalHost(host) {
+    return (
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host === "[::1]" ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+    );
+  }
+
   export function normalizeUrl(url) {
     try {
-      new URL(url);
-      return url;
+      if (KNOWN_SCHEMES.has(new URL(url).protocol)) return url;
+    } catch (e) {
+      // no scheme at all, for example "github.com"
+    }
+    try {
+      const host = new URL(`http://${url}`).hostname;
+      return `${isLocalHost(host) ? "http" : "https"}://${url}`;
     } catch (e) {
       return `https://${url}`;
     }
