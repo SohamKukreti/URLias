@@ -18,6 +18,11 @@
     "options_page": "views/options.html",
     "icons": {
       "128": "assets/icon128.png"
+    },
+    "commands": {
+      "quick-alias-1": { "suggested_key": { "default": "Ctrl+Shift+1", "mac": "Command+Shift+1" }, "description": "Open most-used alias #1" },
+      "quick-alias-2": { "suggested_key": { "default": "Ctrl+Shift+2", "mac": "Command+Shift+2" }, "description": "Open most-used alias #2" },
+      "quick-alias-3": { "suggested_key": { "default": "Ctrl+Shift+3", "mac": "Command+Shift+3" }, "description": "Open most-used alias #3" }
     }
   }
   
