@@ -162,10 +162,8 @@ export async function incrementAliasUsage(aliasName) {
   
   /* ---------- url normalization ---------- */
   
-  const KNOWN_SCHEMES = new Set([
-    "http:", "https:", "file:", "ftp:", "mailto:",
-    "chrome:", "chrome-extension:", "edge:", "about:", "view-source:",
-  ]);
+  // Local servers rarely have a valid certificate, so they are opened over
+  // http. This also matches public IPv4 addresses, which usually have none.
   function isLocalHost(host) {
     return (
       host === "localhost" ||
@@ -176,10 +174,15 @@ export async function incrementAliasUsage(aliasName) {
   }
 
   export function normalizeUrl(url) {
-    try {
-      if (KNOWN_SCHEMES.has(new URL(url).protocol)) return url;
-    } catch (e) {
-      // no scheme at all, for example "github.com"
+    // "localhost:3000" parses as scheme "localhost:", so catch host:port first
+    const isHostPort = /^([^\/?#:@\s]+|\[[^\]]+\]):\d+(?:[\/?#]|$)/.test(url);
+    if (!isHostPort) {
+      try {
+        new URL(url);
+        return url;
+      } catch (e) {
+        // no scheme at all, for example "github.com"
+      }
     }
     try {
       const host = new URL(`http://${url}`).hostname;
