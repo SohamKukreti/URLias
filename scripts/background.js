@@ -115,19 +115,18 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
 });
 
 //Command shortcuts for quick access to most-used aliases
+const commandMap = {"quick-alias-1": 0, "quick-alias-2": 1, "quick-alias-3": 2 };
 chrome.commands.onCommand.addListener(async(command) => {
-    //getting aliases, collections and aliasUsage from storage
-    const { aliases, collections, aliasUsage } = await loadStorageData();
-    const mostUsedAliases = getMostFrequentlyUsedAliases(aliases, aliasUsage, 5);
-
-    //match the command to the corresponding most-used alias
-    if(command == "quick-alias-1"){
-      handleAlias(mostUsedAliases[0].name, aliases, "", true);
-    }
-    if(command == "quick-alias-2"){
-      handleAlias(mostUsedAliases[1].name, aliases, "", true);
-    }
-    if(command == "quick-alias-3"){
-      handleAlias(mostUsedAliases[2].name, aliases, "", true);
+  
+  const index = commandMap[command];
+  if(index == undefined) return;
+  try {
+    const {aliases, aliasUsage, searchTrigger} = await loadStorageData();
+    const target = getMostFrequentlyUsedAliases(aliases, aliasUsage,3)[index];
+    console.log(target);
+        if(!target) return;
+        handleAlias(target.name, aliases, searchTrigger, true);
+    }catch (error) {
+        console.error("Error handling shortcut command:", error);
     }
 });

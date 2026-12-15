@@ -91,6 +91,12 @@ Type `go`, a space, then an alias in the address bar. Here `gh` opens GitHub:
 - **Editing:** Directly edit the URL in the list. Changes are saved automatically.
 - **Deleting:** Click the delete button next to an alias or collection to remove it.
 
+### Using Shortcuts
+
+- Use `Ctrl+shift+1/2/3` on Windows or `MacCtrl+shift+1/2/3` on Mac to quicky access your top 3 aliases.
+- The shortcuts can be changed at `chrome://extensions/shortcuts` for chrome or your browser's extenstion settings.
+- **Note:** The suggested keybinds are applied only to fresh installs. Users who already have URLias may have to use the extension settings of their browser to manually set them.
+
 ## Contributing
 
 URLias is part of **OSDC Winter of Code 2026**. First-timers are welcome.
