@@ -16,7 +16,7 @@ export const BUILTIN_SEARCH_TPL = Object.freeze({
     'gitlab.com'       : 'https://gitlab.com/search?search=%s',
   
     /* Social & community */
-    'twitter.com'     : 'https://twitter.com/search?q=%s',          // :contentReference[oaicite:0]{index=0}
+    'twitter.com'     : 'https://twitter.com/search?q=%s',
     'x.com'           : 'https://x.com/search?q=%s',
     'reddit.com'      : 'https://www.reddit.com/search/?q=%s',
     'linkedin.com'    : 'https://www.linkedin.com/search/results/all/?keywords=%s',
