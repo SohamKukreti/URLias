@@ -1,0 +1,25 @@
+.toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: var(--terminal-highlight);
+  color: var(--terminal-text);
+  border: 1px solid var(--terminal-text);
+  padding: 15px 20px;
+  z-index: 1000;
+  font-family: var(--terminal-font);
+  box-shadow: 0 0 10px rgba(51, 255, 51, 0.5);
+}
+
+.confirm-box {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1001;
+  padding: 16px;
+  background: var(--terminal-bg);
+  color: var(--terminal-text);
+  border: 1px solid var(--terminal-text);
+  font-family: var(--terminal-font);
+}
