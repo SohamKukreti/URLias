@@ -6,6 +6,24 @@ URLias is a browser extension that lets you quickly navigate to your favorite we
 
 Currently Supports firefox and chromium based browsers (checkout firefox branch for firefox version).
 
+## Screenshots
+
+Type `go`, a space, then an alias in the address bar. Here `gh` opens GitHub:
+
+![Typing "go gh" in the Chrome address bar shows the URLias suggestions, and pressing Enter opens github.com](assets/screenshots/demo.gif)
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="assets/screenshots/popup.png" width="300" alt="The URLias toolbar popup with the Set Alias form, the saved aliases list, the search trigger word and collections"><br>
+      <sub>Toolbar popup</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="assets/screenshots/options.png" width="460" alt="The URLias options page with alias management, collections, extension settings and usage statistics"><br>
+      <sub>Options page</sub>
+    </td>
+  </tr>
+</table>
 
 ## Features
 

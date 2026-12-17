@@ -25,7 +25,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       chrome.storage.sync.set({ aliases }, loadAliases);
-      showNotification("Loaded default aliases sucessfully");
+      alert("Loaded default aliases successfully")
     });
   });
 
