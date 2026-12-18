@@ -67,6 +67,20 @@ Try it: type `go` then a space in the address bar, then an alias.
 - **Options page:** open it, then press F12.
 - **Service worker:** on `chrome://extensions/`, click **service worker** on the URLias card.
 
+## Tests
+
+To run the URL tests, use Node.js 24 and npm from the repository root.
+No browser or extension setup is needed.
+
+```bash
+npm ci
+npm test
+```
+
+Run `npm test -- --reporter=verbose` to see each case. When changing URL
+behavior, add an example with its expected URL in `tests/url.test.js`.
+GitHub Actions runs the suite on every pull request.
+
 ## 4. Open a pull request
 
 ```bash

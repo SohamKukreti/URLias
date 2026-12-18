@@ -1,4 +1,4 @@
-import { BUILTIN_SEARCH_TPL } from "./builtIns.js";
+import { resolveAlias } from "./url.js";
 
 /* ---------- performance optimizations ---------- */
 
@@ -112,37 +112,11 @@ export async function incrementAliasUsage(aliasName) {
   }
   
   export async function handleAlias(text, aliases, searchTrigger, keepCurrentTab = true, windowId = null) {
-    const parts = text.trim().split(/\s+/);
-    const aliasKey = parts[0];
-  
-    let url = aliases[aliasKey];
-    let extraQuery = "";
-    if (url) {
-      // Track usage when alias is found and used (non-blocking)
+    const { aliasKey, url } = resolveAlias(text, aliases, searchTrigger);
+    if (aliasKey) {
       incrementAliasUsage(aliasKey);
-  
-      if(parts.length > 1 && parts[1] === searchTrigger) {
-        url = buildSearchUrl(aliases[aliasKey], parts.slice(2).join(" "));
-      }
-  
-      else{
-        for(let i = 1; i < parts.length; i++) {
-          const part = parts[i];
-          extraQuery += encodeURIComponent(part) + "/";
-        }
-        if (extraQuery) {
-          url = url.replace(/\/+$/, "");
-          url += "/" + extraQuery;
-        }
-      }
-    } 
-    
-    else {
-      url = `https://www.google.com/search?q=${encodeURIComponent(text)}`;
     }
-  
-    url = normalizeUrl(url);
-  
+
     if (keepCurrentTab) {
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         const currentTab = tabs[0];
@@ -160,40 +134,6 @@ export async function incrementAliasUsage(aliasName) {
     }
   }
   
-  /* ---------- url normalization ---------- */
-  
-  // Local servers rarely have a valid certificate, so they are opened over
-  // http. This also matches public IPv4 addresses, which usually have none.
-  function isLocalHost(host) {
-    return (
-      host === "localhost" ||
-      host.endsWith(".localhost") ||
-      host === "[::1]" ||
-      /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
-    );
-  }
-
-  export function normalizeUrl(url) {
-    // "localhost:3000" parses as scheme "localhost:", so catch host:port first.
-    // The part before ":" must look like a host, so "tel:5551234" stays a scheme.
-    const isHostPort =
-      /^(localhost|[^\/?#:@\s]+\.[^\/?#:@\s]+|\[[^\]]+\]):\d{1,5}(?:[\/?#]|$)/i.test(url);
-    if (!isHostPort) {
-      try {
-        new URL(url);
-        return url;
-      } catch (e) {
-        // no scheme at all, for example "github.com"
-      }
-    }
-    try {
-      const host = new URL(`http://${url}`).hostname;
-      return `${isLocalHost(host) ? "http" : "https"}://${url}`;
-    } catch (e) {
-      return `https://${url}`;
-    }
-  }
-  
   export async function handleCollection(collection, aliases, searchTrigger, windowId) {
     const websites = collection.split(",");
     // open each website in a new tab
@@ -201,43 +141,3 @@ export async function incrementAliasUsage(aliasName) {
       await handleAlias(website, aliases, searchTrigger, false, windowId);
     }
   }
-  
-  /* ---------- search helpers ---------- */
-  
-  export function hostnameChain(host) {
-    const chain = [];
-    let h = host;
-    while (h) {
-      chain.push(h);
-      const dot = h.indexOf(".");
-      if (dot === -1) break;
-      h = h.slice(dot + 1);            // peel one sub-domain level
-    }
-    return chain;
-  }
-  
-  export function templateFor(url) {
-    url = normalizeUrl(url)
-    let host;
-    try {
-      host = new URL(url).hostname.replace(/^www\./, "");
-    } catch (error){
-      return null;
-    }
-    for (const h of hostnameChain(host)) {
-      if (BUILTIN_SEARCH_TPL[h]) return BUILTIN_SEARCH_TPL[h];
-    }
-    return null;
-  }
-  
-  export function buildSearchUrl(homeUrl, query) {
-    if (!query) return normalizeUrl(homeUrl);          // just open alias
-    homeUrl = normalizeUrl(homeUrl)
-    const tpl =
-      templateFor(homeUrl) ||
-      `https://www.google.com/search?q=site:${encodeURIComponent(
-        new URL(homeUrl).hostname
-      )}+%s`;
-    return tpl.replace("%s", encodeURIComponent(query.trim()));
-  }
-  
