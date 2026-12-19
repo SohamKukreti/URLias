@@ -12,14 +12,32 @@
 }
 
 .confirm-box {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1001;
+  width: min(24rem, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
   padding: 16px;
   background: var(--terminal-bg);
   color: var(--terminal-text);
   border: 1px solid var(--terminal-text);
   font-family: var(--terminal-font);
+}
+
+.confirm-box p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.confirm-actions button {
+  flex: 1;
+  min-width: 0;
+}
+
+.confirm-box::backdrop {
+  background: rgba(0, 0, 0, 0.75);
 }

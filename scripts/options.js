@@ -606,30 +606,45 @@ function showNotification(message) {
 
 function showConfirm(message) {
   return new Promise((resolve) => {
-    const box = document.createElement("div");
+    const box = document.createElement("dialog");
     box.className = "confirm-box";
+    box.setAttribute("aria-label", "Confirmation");
 
     const text = document.createElement("p");
     text.textContent = message;
 
+    const actions = document.createElement("div");
+    actions.className = "confirm-actions";
+
     const cancel = document.createElement("button");
+    cancel.type = "button";
     cancel.textContent = "Cancel";
 
-    const confirm = document.createElement("button");
-    confirm.textContent = "Confirm";
+    const confirmButton = document.createElement("button");
+    confirmButton.type = "button";
+    confirmButton.textContent = "Confirm";
 
-    cancel.onclick = () => {
+    let settled = false;
+    function finish(confirmed) {
+      if (settled) return;
+      settled = true;
+      box.close();
       box.remove();
-      resolve(false);
-    };
+      resolve(confirmed);
+    }
 
-    confirm.onclick = () => {
-      box.remove();
-      resolve(true);
-    };
+    cancel.addEventListener("click", () => finish(false));
+    confirmButton.addEventListener("click", () => finish(true));
+    box.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      finish(false);
+    });
 
-    box.append(text, cancel, confirm);
+    actions.append(cancel, confirmButton);
+    box.append(text, actions);
     document.body.append(box);
+    box.showModal();
+    cancel.focus();
   });
 }
 });
