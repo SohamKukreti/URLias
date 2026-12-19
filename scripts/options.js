@@ -79,7 +79,7 @@ document.addEventListener("DOMContentLoaded", function () {
     aliasList.innerHTML = "";
 
     if (Object.keys(currentAliases).length === 0) {
-      aliasList.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--terminal-text-dim);">No aliases found. Add some aliases to get started!</div>';
+      aliasList.innerHTML = '<div class="empty-state">No aliases found. Add some aliases to get started!</div>';
       return;
     }
 
@@ -457,7 +457,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const entries = Object.entries(currentCollections);
 
     if (!entries.length) {
-      collectionsList.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--terminal-text-dim);">No collections yet.</div>';
+      collectionsList.innerHTML = '<div class="empty-state">No collections yet.</div>';
       return;
     }
 
