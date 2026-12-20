@@ -80,11 +80,17 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     document.querySelectorAll(".alias-url").forEach((div) => {
-      div.addEventListener("input", (e) => {
+      div.addEventListener("blur", (e) => {
         const alias = e.target.getAttribute("data-alias");
         const newUrl = e.target.textContent.trim();
         if (newUrl) {
           saveEditedAlias(alias, newUrl);
+        }
+      });
+      div.addEventListener("keydown",(e)=>{
+        if(e.key=='Enter'){
+          e.preventDefault();
+          div.blur();
         }
       });
     });
