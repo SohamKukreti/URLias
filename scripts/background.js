@@ -113,3 +113,24 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
     console.error("Error handling omnibox input:", error);
   }
 });
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "popup-url-edits") return;
+  const pending = {};
+  port.onMessage.addListener(({ alias, url }) => {
+    if (url) pending[alias] = url;
+    else delete pending[alias];
+  });
+  port.onDisconnect.addListener(async () => {
+    if (!Object.keys(pending).length) return;
+    const { aliases = {} } = await chrome.storage.sync.get("aliases");
+    let changed = false;
+    for (const [alias, url] of Object.entries(pending)) {
+      if (alias in aliases && aliases[alias] !== url) {
+        aliases[alias] = url;
+        changed = true;
+      }
+    }
+    if (changed) await chrome.storage.sync.set({ aliases });
+  });
+});
