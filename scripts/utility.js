@@ -124,7 +124,8 @@ export async function incrementAliasUsage(aliasName) {
   export async function handleCollection(collection, aliases, searchTrigger, windowId) {
     const websites = collection.split(",");
     // open each website in a new tab
-    for (const website of websites){
+    for (const website of websites) {
+      if (!website.trim()) continue;
       await handleAlias(website, aliases, searchTrigger, "newBackgroundTab", windowId);
     }
   }

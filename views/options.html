@@ -113,6 +113,33 @@
     </footer>
   </div>
 
+  <template id="alias-template">
+    <div class="alias-entry">
+        <div class="alias-info">
+          <div class="alias-name" contenteditable="true" data-alias=""></div>
+          <div class="alias-url" contenteditable="true" data-alias=""></div>
+          <div class="alias-usage"></div>
+        </div>
+        <div class="alias-actions">
+          <button data-alias="" class="test-btn">Test</button>
+          <button data-alias="" class="delete-btn danger-btn">Delete</button>
+        </div>
+    </div>
+  </template>
+
+  <template id="collection-template">
+    <div class="collection-entry">
+        <div class="collection-info">
+          <div class="collection-name editable" contenteditable="true" data-collection="" title="Click to edit collection name"></div>
+          <div class="collection-aliases editable" contenteditable="true" data-collection="" title="Click to edit collection aliases"></div>
+        </div>
+        <div class="collection-actions">
+          <button data-collection="" class="test-collection-btn">Test</button>
+          <button data-collection="" class="delete-collection-btn danger-btn">Delete</button>
+        </div>
+    </div>
+  </template>
+
   <script type="module" src="../scripts/options.js"></script>
 </body>
 </html>

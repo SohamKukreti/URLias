@@ -100,7 +100,7 @@ browser.omnibox.onInputEntered.addListener(async (text, disposition) => {
     const aliasKey = text.trim().split(/\s+/)[0];
     const { id: windowId } = await browser.windows.getCurrent();
 
-    if (!aliases[aliasKey] && collections[aliasKey]) {
+    if (!Object.hasOwn(aliases, aliasKey) && Object.hasOwn(collections, aliasKey)) {
       await handleCollection(collections[aliasKey], aliases, searchTrigger, windowId);
     } else {
       await handleAlias(text, aliases, searchTrigger, disposition, windowId);

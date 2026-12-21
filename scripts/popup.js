@@ -1,4 +1,5 @@
-import { defaultAliases } from "./builtIns.js";
+import { addAlias, loadDefaultAliases, updateMap } from "./storage.js";
+import { bindAliasEdits, createRow, save, watchStorage } from "./editor.js";
 
 document.addEventListener("DOMContentLoaded", function () {
   const aliasForm = document.getElementById("alias-form");
@@ -11,22 +12,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Options button event listener
   optionsBtn.addEventListener("click", function () {
-    chrome.runtime.openOptionsPage();
+    browser.runtime.openOptionsPage();
   });
 
   loadDefaultsBtn.addEventListener("click", function () {
-    chrome.storage.sync.get("aliases", (data) => {
-      const aliases = data.aliases || {};
-
-      for (const [alias, url] of Object.entries(defaultAliases)) {
-        if (!aliases[alias]) {
-          aliases[alias] = url;
-        }
-      }
-
-      chrome.storage.sync.set({ aliases }, loadAliases);
-      showNotification("Loaded default aliases successfully");
-    });
+    save(loadDefaultAliases(), showNotification, "Loaded default aliases successfully");
   });
 
   const searchInput = document.getElementById("search-aliases");
@@ -59,15 +49,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     for (const [alias, url] of Object.entries(aliases)) {
-      const div = document.createElement("div");
-      div.className = "alias-entry";
-      div.innerHTML = `
-        <div class="alias-name" contenteditable="true" data-alias="${alias}">${alias}</div>:
-        <div class="alias-url" contenteditable="true" data-alias="${alias}">${url}</div>
-        <div class="alias-actions">
-          <button data-alias="${alias}" class="delete-btn">Delete</button>
-        </div>
-      `;
+      const div = createRow("alias", alias, url);
       aliasList.appendChild(div);
     }
 
@@ -83,39 +65,10 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     });
 
-    document.querySelectorAll(".alias-url").forEach((div) => {
-      div.addEventListener("input", (e) => {
-        const alias = e.target.getAttribute("data-alias");
-        const newUrl = e.target.textContent.trim();
-        if (newUrl) {
-          saveEditedAlias(alias, newUrl);
-        }
-      });
-    });
-
-    document.querySelectorAll(".alias-name").forEach((div) => {
-      div.addEventListener("blur", (e) => {
-        const oldAlias = e.target.getAttribute("data-alias");
-        const newAlias = e.target.textContent.trim();
-        if (!newAlias || newAlias === oldAlias) return;
-        if (currentAliases[newAlias]) {
-          showNotification(`Alias "${newAlias}" already exists.`);
-          e.target.textContent = oldAlias;
-          return;
-        }
-        renameAlias(oldAlias, newAlias);
-      });
-    });
+    bindAliasEdits(aliasList, showNotification);
   }
 
-  function loadAliases() {
-    chrome.storage.sync.get("aliases", (data) => {
-      currentAliases = data.aliases || {};
-      displayAliases(currentAliases);
-    });
-  }
-
-  function saveAlias(event) {
+  async function saveAlias(event) {
     event.preventDefault();
 
     const alias = aliasInput.value.trim();
@@ -126,67 +79,24 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    chrome.storage.sync.get("aliases", (data) => {
-      const aliases = data.aliases || {};
-
-      if (aliases[alias]) {
-        showNotification(`Alias "${alias}" already exists.`);
-        return;
-      }
-
-      aliases[alias] = url;
-      chrome.storage.sync.set({ aliases }, () => {
-        aliasInput.value = "";
-        urlInput.value = "";
-        loadAliases();
-      });
-    });
-  }
-
-  function saveEditedAlias(alias, newUrl) {
-    chrome.storage.sync.get("aliases", (data) => {
-      const aliases = data.aliases || {};
-      if (aliases[alias] !== newUrl) {
-        aliases[alias] = newUrl;
-        chrome.storage.sync.set({ aliases });
-      }
-    });
-  }
-
-  async function deleteAlias(alias) {
-    if (
-      await showConfirm(`Are you sure you want to delete the alias "${alias}"?`)
-    ) {
-      chrome.storage.sync.get("aliases", (data) => {
-        const aliases = data.aliases || {};
-        delete aliases[alias];
-        chrome.storage.sync.set({ aliases }, loadAliases);
-      });
+    if (await save(addAlias(alias, url), showNotification, `Alias "${alias}" added!`)) {
+      aliasInput.value = "";
+      urlInput.value = "";
     }
   }
 
-  function renameAlias(oldAlias, newAlias) {
-    chrome.storage.sync.get("aliases", (data) => {
-      const aliases = data.aliases || {};
-      if (!aliases[oldAlias]) return;
-      aliases[newAlias] = aliases[oldAlias];
-      delete aliases[oldAlias];
-      chrome.storage.sync.set({ aliases }, loadAliases);
-    });
+  async function deleteAlias(alias) {
+    if (await showConfirm(`Are you sure you want to delete the alias "${alias}"?`)) {
+      await save(updateMap("aliases", (aliases) => aliases.delete(alias)),
+        showNotification, `Alias "${alias}" deleted!`);
+    }
   }
 
   aliasForm.addEventListener("submit", saveAlias);
-  loadAliases();
 
   // --- Search Trigger Logic ---
   const searchTriggerInput = document.getElementById("search-trigger");
   const saveSearchTriggerBtn = document.getElementById("save-search-trigger");
-
-  function loadSearchTrigger() {
-    chrome.storage.sync.get("searchTrigger", (data) => {
-      searchTriggerInput.value = data.searchTrigger || "search";
-    });
-  }
 
   saveSearchTriggerBtn.addEventListener("click", function () {
     const trigger = searchTriggerInput.value.trim();
@@ -194,12 +104,10 @@ document.addEventListener("DOMContentLoaded", function () {
       showNotification("Search trigger word cannot be empty.");
       return;
     }
-    chrome.storage.sync.set({ searchTrigger: trigger }, () => {
-      showNotification(`Search trigger word set to '${trigger}'!`);
-    });
+    save(browser.storage.sync.set({ searchTrigger: trigger }), showNotification,
+      `Search trigger word set to '${trigger}'!`);
   });
 
-  loadSearchTrigger();
 
   // --- Collections Section Logic ---
   const collectionForm = document.getElementById("collection-form");
@@ -337,7 +245,7 @@ document.addEventListener("DOMContentLoaded", function () {
     suggestionsDropdown = null;
   }
 
-  collectionForm.addEventListener("submit", function (e) {
+  collectionForm.addEventListener("submit", async function (e) {
     e.preventDefault();
     const name = collectionNameInput.value.trim();
     if (!name) {
@@ -348,25 +256,15 @@ document.addEventListener("DOMContentLoaded", function () {
       showNotification("Add at least one alias to the collection");
       return;
     }
-    chrome.storage.sync.get("collections", (data) => {
-      collections = data.collections || {};
-      collections[name] = selectedAliases.join(",");
-      chrome.storage.sync.set({ collections }, () => {
-        showNotification(`Collection '${name}' saved!`);
-        collectionNameInput.value = "";
-        selectedAliases = [];
-        renderHashtagInput();
-        loadCollections();
-      });
-    });
+    const commands = selectedAliases.join(",");
+    if (await save(updateMap("collections", (items) => items.set(name, commands)),
+      showNotification, `Collection '${name}' saved!`)) {
+      collectionNameInput.value = "";
+      selectedAliases = [];
+      renderHashtagInput();
+      updateHiddenAliases();
+    }
   });
-
-  function loadCollections() {
-    chrome.storage.sync.get("collections", (data) => {
-      collections = data.collections || {};
-      renderCollectionsList();
-    });
-  }
 
   function renderCollectionsList() {
     collectionsList.innerHTML = "";
@@ -390,11 +288,8 @@ document.addEventListener("DOMContentLoaded", function () {
       delBtn.textContent = "Delete";
       delBtn.addEventListener("click", async function () {
         if (await showConfirm(`Delete collection '${name}'?`)) {
-          delete collections[name];
-          chrome.storage.sync.set({ collections }, () => {
-            loadCollections();
-            showNotification(`Collection '${name}' deleted`);
-          });
+          await save(updateMap("collections", (items) => items.delete(name)),
+            showNotification, `Collection '${name}' deleted`);
         }
       });
       actions.appendChild(delBtn);
@@ -405,16 +300,21 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // When aliases are loaded, update hashtag input suggestions
-  const origLoadAliases = loadAliases;
-  loadAliases = function () {
-    origLoadAliases();
-    renderHashtagInput();
-  };
+  watchStorage((data) => {
+    if (data.aliases) {
+      currentAliases = data.aliases;
+      filterAliases(searchInput.value.trim());
+      const input = collectionAliasesInput.querySelector("input");
+      if (!input) renderHashtagInput();
+      else if (document.activeElement === input) showAliasSuggestions(input.value);
+    }
+    if (data.collections) {
+      collections = data.collections;
+      renderCollectionsList();
+    }
+    if (data.searchTrigger) searchTriggerInput.value = data.searchTrigger;
+  }, showNotification);
 
-  // Initial render
-  renderHashtagInput();
-  loadCollections();
   function showNotification(message) {
     const notification = document.createElement("div");
     notification.className = "toast";

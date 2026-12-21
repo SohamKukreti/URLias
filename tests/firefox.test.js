@@ -20,7 +20,7 @@ describe("Firefox address bar", () => {
         sync: {
           get: async () => ({
             aliases,
-            collections: { work: "docs, gh find two words" },
+            collections: { work: "docs, , gh find two words," },
             searchTrigger: "find",
             aliasUsage: { ...usage }
           }),

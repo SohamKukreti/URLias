@@ -75,7 +75,7 @@ export function buildSearchUrl(homeUrl, query) {
 
 export function resolveAlias(text, aliases, searchTrigger) {
   const [aliasKey, ...args] = text.trim().split(/\s+/);
-  const homeUrl = aliases[aliasKey];
+  const homeUrl = Object.hasOwn(aliases, aliasKey) ? aliases[aliasKey] : null;
   if (!homeUrl) {
     return { url: "https://www.google.com/search?q=" + encodeURIComponent(text) };
   }
