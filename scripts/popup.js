@@ -1,7 +1,6 @@
 import { defaultAliases } from "./builtIns.js";
 
 document.addEventListener("DOMContentLoaded", function () {
-  
   const aliasForm = document.getElementById("alias-form");
   const aliasInput = document.getElementById("alias");
   const urlInput = document.getElementById("url");
@@ -9,7 +8,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const loadDefaultsBtn = document.getElementById("load-defaults-btn");
   const optionsBtn = document.getElementById("options-btn");
-  
+
   // Options button event listener
   optionsBtn.addEventListener("click", function () {
     chrome.runtime.openOptionsPage();
@@ -26,7 +25,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       chrome.storage.sync.set({ aliases }, loadAliases);
-      alert("Loaded default aliases successfully")
+      showNotification("Loaded default aliases successfully");
     });
   });
 
@@ -34,10 +33,15 @@ document.addEventListener("DOMContentLoaded", function () {
   let currentAliases = {};
 
   function filterAliases(searchTerm) {
-    const filteredEntries = Object.entries(currentAliases).filter(([alias, url]) => {
-      const search = searchTerm.toLowerCase();
-      return alias.toLowerCase().includes(search) || url.toLowerCase().includes(search);
-    });
+    const filteredEntries = Object.entries(currentAliases).filter(
+      ([alias, url]) => {
+        const search = searchTerm.toLowerCase();
+        return (
+          alias.toLowerCase().includes(search) ||
+          url.toLowerCase().includes(search)
+        );
+      },
+    );
 
     displayAliases(Object.fromEntries(filteredEntries));
   }
@@ -95,7 +99,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const newAlias = e.target.textContent.trim();
         if (!newAlias || newAlias === oldAlias) return;
         if (currentAliases[newAlias]) {
-          alert(`Alias "${newAlias}" already exists.`);
+          showNotification(`Alias "${newAlias}" already exists.`);
           e.target.textContent = oldAlias;
           return;
         }
@@ -112,13 +116,13 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function saveAlias(event) {
-    event.preventDefault(); 
+    event.preventDefault();
 
     const alias = aliasInput.value.trim();
     const url = urlInput.value.trim();
 
     if (!alias || !url) {
-      alert("Please fill in both fields.");
+      showNotification("Please fill in both fields.");
       return;
     }
 
@@ -126,7 +130,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const aliases = data.aliases || {};
 
       if (aliases[alias]) {
-        alert(`Alias "${alias}" already exists.`);
+        showNotification(`Alias "${alias}" already exists.`);
         return;
       }
 
@@ -149,8 +153,10 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function deleteAlias(alias) {
-    if (confirm(`Are you sure you want to delete the alias "${alias}"?`)) {
+  async function deleteAlias(alias) {
+    if (
+      await showConfirm(`Are you sure you want to delete the alias "${alias}"?`)
+    ) {
       chrome.storage.sync.get("aliases", (data) => {
         const aliases = data.aliases || {};
         delete aliases[alias];
@@ -185,11 +191,11 @@ document.addEventListener("DOMContentLoaded", function () {
   saveSearchTriggerBtn.addEventListener("click", function () {
     const trigger = searchTriggerInput.value.trim();
     if (!trigger) {
-      alert("Search trigger word cannot be empty.");
+      showNotification("Search trigger word cannot be empty.");
       return;
     }
     chrome.storage.sync.set({ searchTrigger: trigger }, () => {
-      alert(`Search trigger word set to '${trigger}'!`);
+      showNotification(`Search trigger word set to '${trigger}'!`);
     });
   });
 
@@ -198,7 +204,9 @@ document.addEventListener("DOMContentLoaded", function () {
   // --- Collections Section Logic ---
   const collectionForm = document.getElementById("collection-form");
   const collectionNameInput = document.getElementById("collection-name");
-  const collectionAliasesInput = document.getElementById("collection-aliases-input");
+  const collectionAliasesInput = document.getElementById(
+    "collection-aliases-input",
+  );
   const collectionAliasesHidden = document.getElementById("collection-aliases");
   const collectionsList = document.getElementById("collections-list");
 
@@ -221,7 +229,7 @@ document.addEventListener("DOMContentLoaded", function () {
       remove.textContent = "×";
       remove.addEventListener("click", (e) => {
         e.stopPropagation();
-        selectedAliases = selectedAliases.filter(a => a !== alias);
+        selectedAliases = selectedAliases.filter((a) => a !== alias);
         renderHashtagInput();
         updateHiddenAliases();
       });
@@ -231,9 +239,11 @@ document.addEventListener("DOMContentLoaded", function () {
     // Add input for searching/adding aliases
     const input = document.createElement("input");
     input.type = "text";
-    input.placeholder = selectedAliases.length ? "Click to add alias..." : "Type alias name...";
+    input.placeholder = selectedAliases.length
+      ? "Click to add alias..."
+      : "Type alias name...";
     input.autocomplete = "off";
-    input.addEventListener("input", function() {
+    input.addEventListener("input", function () {
       showAliasSuggestions(this.value);
       if (selectedAliases.length === 0 && currentAliases[this.value.trim()]) {
         this.style.borderColor = "#33ff33";
@@ -243,22 +253,26 @@ document.addEventListener("DOMContentLoaded", function () {
         this.title = "";
       }
     });
-    input.addEventListener("keydown", function(e) {
+    input.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && this.value.trim()) {
         e.preventDefault();
         addAliasTag(this.value.trim());
         this.value = "";
         hideAliasSuggestions();
-      } else if (e.key === "Backspace" && !this.value && selectedAliases.length) {
+      } else if (
+        e.key === "Backspace" &&
+        !this.value &&
+        selectedAliases.length
+      ) {
         selectedAliases.pop();
         renderHashtagInput();
         updateHiddenAliases();
       }
     });
-    input.addEventListener("focus", function() {
+    input.addEventListener("focus", function () {
       showAliasSuggestions(this.value);
     });
-    input.addEventListener("blur", function() {
+    input.addEventListener("blur", function () {
       setTimeout(hideAliasSuggestions, 100);
     });
     collectionAliasesInput.appendChild(input);
@@ -281,8 +295,11 @@ document.addEventListener("DOMContentLoaded", function () {
   function showAliasSuggestions(query) {
     hideAliasSuggestions();
     if (!query) return;
-    const suggestions = Object.keys(currentAliases)
-      .filter(a => a.toLowerCase().includes(query.toLowerCase()) && !selectedAliases.includes(a));
+    const suggestions = Object.keys(currentAliases).filter(
+      (a) =>
+        a.toLowerCase().includes(query.toLowerCase()) &&
+        !selectedAliases.includes(a),
+    );
     if (!suggestions.length) return;
     suggestionsDropdown = document.createElement("div");
     suggestionsDropdown.className = "hashtag-suggestions";
@@ -293,13 +310,13 @@ document.addEventListener("DOMContentLoaded", function () {
     suggestionsDropdown.style.marginTop = "2px";
     suggestionsDropdown.style.left = 0;
     suggestionsDropdown.style.right = 0;
-    suggestions.forEach(alias => {
+    suggestions.forEach((alias) => {
       const item = document.createElement("div");
       item.textContent = alias;
       item.className = "hashtag-suggestion-item";
       item.style.padding = "4px 8px";
       item.style.cursor = "pointer";
-      item.addEventListener("mousedown", function(e) {
+      item.addEventListener("mousedown", function (e) {
         e.preventDefault();
         const input = collectionAliasesInput.querySelector("input");
         if (input) {
@@ -320,22 +337,22 @@ document.addEventListener("DOMContentLoaded", function () {
     suggestionsDropdown = null;
   }
 
-  collectionForm.addEventListener("submit", function(e) {
+  collectionForm.addEventListener("submit", function (e) {
     e.preventDefault();
     const name = collectionNameInput.value.trim();
     if (!name) {
-      alert("Collection name required");
+      showNotification("Collection name required");
       return;
     }
     if (!selectedAliases.length) {
-      alert("Add at least one alias to the collection");
+      showNotification("Add at least one alias to the collection");
       return;
     }
     chrome.storage.sync.get("collections", (data) => {
       collections = data.collections || {};
       collections[name] = selectedAliases.join(",");
       chrome.storage.sync.set({ collections }, () => {
-        alert(`Collection '${name}' saved!`);
+        showNotification(`Collection '${name}' saved!`);
         collectionNameInput.value = "";
         selectedAliases = [];
         renderHashtagInput();
@@ -371,12 +388,12 @@ document.addEventListener("DOMContentLoaded", function () {
       actions.className = "collection-actions";
       const delBtn = document.createElement("button");
       delBtn.textContent = "Delete";
-      delBtn.addEventListener("click", function() {
-        if (confirm(`Delete collection '${name}'?`)) {
+      delBtn.addEventListener("click", async function () {
+        if (await showConfirm(`Delete collection '${name}'?`)) {
           delete collections[name];
           chrome.storage.sync.set({ collections }, () => {
             loadCollections();
-            alert(`Collection '${name}' deleted`);
+            showNotification(`Collection '${name}' deleted`);
           });
         }
       });
@@ -390,7 +407,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // When aliases are loaded, update hashtag input suggestions
   const origLoadAliases = loadAliases;
-  loadAliases = function() {
+  loadAliases = function () {
     origLoadAliases();
     renderHashtagInput();
   };
@@ -398,4 +415,55 @@ document.addEventListener("DOMContentLoaded", function () {
   // Initial render
   renderHashtagInput();
   loadCollections();
+  function showNotification(message) {
+    const notification = document.createElement("div");
+    notification.className = "toast";
+    notification.textContent = message;
+    document.body.appendChild(notification);
+
+    setTimeout(() => notification.remove(), 3000);
+  }
+  function showConfirm(message) {
+    return new Promise((resolve) => {
+      const box = document.createElement("dialog");
+      box.className = "confirm-box";
+      box.setAttribute("aria-label", "Confirmation");
+
+      const text = document.createElement("p");
+      text.textContent = message;
+
+      const actions = document.createElement("div");
+      actions.className = "confirm-actions";
+
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.textContent = "Cancel";
+
+      const confirmButton = document.createElement("button");
+      confirmButton.type = "button";
+      confirmButton.textContent = "Confirm";
+
+      let settled = false;
+      function finish(confirmed) {
+        if (settled) return;
+        settled = true;
+        box.close();
+        box.remove();
+        resolve(confirmed);
+      }
+
+      cancel.addEventListener("click", () => finish(false));
+      confirmButton.addEventListener("click", () => finish(true));
+      box.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        finish(false);
+      });
+
+      actions.append(cancel, confirmButton);
+      box.append(text, actions);
+      document.body.append(box);
+      box.showModal();
+      cancel.focus();
+    });
+  }
 });
