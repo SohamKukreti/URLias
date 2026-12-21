@@ -2,12 +2,19 @@ import { defaultAliases } from "./builtIns.js";
 
 export const defaults = { aliases: {}, collections: {}, aliasUsage: {}, searchTrigger: "search" };
 
+// Firefox shares this lock across the popup, options tab and background page.
+export function withStorageLock(operation) {
+  return navigator.locks.request("urlias-sync", operation);
+}
+
 // Read at save time so an open options tab doesn't replace newer popup data.
 export async function updateMap(key, edit) {
-  const data = await browser.storage.sync.get({ [key]: {} });
-  const entries = new Map(Object.entries(data[key]));
-  edit(entries);
-  await browser.storage.sync.set({ [key]: Object.fromEntries(entries) });
+  return withStorageLock(async () => {
+    const data = await browser.storage.sync.get({ [key]: {} });
+    const entries = new Map(Object.entries(data[key]));
+    edit(entries);
+    await browser.storage.sync.set({ [key]: Object.fromEntries(entries) });
+  });
 }
 
 export function addAlias(alias, url) {
@@ -26,31 +33,33 @@ export function loadDefaultAliases() {
 }
 
 export async function renameAlias(oldName, newName) {
-  const { aliases, collections, aliasUsage } = await browser.storage.sync.get(defaults);
-  if (!Object.hasOwn(aliases, oldName)) throw new Error("Alias no longer exists.");
-  if (Object.hasOwn(aliases, newName)) throw new Error(`Alias "${newName}" already exists.`);
+  return withStorageLock(async () => {
+    const { aliases, collections, aliasUsage } = await browser.storage.sync.get(defaults);
+    if (!Object.hasOwn(aliases, oldName)) throw new Error("Alias no longer exists.");
+    if (Object.hasOwn(aliases, newName)) throw new Error(`Alias "${newName}" already exists.`);
 
-  const renamed = { ...aliases, [newName]: aliases[oldName] };
-  delete renamed[oldName];
-  const changes = { aliases: renamed };
-  if (Object.hasOwn(aliasUsage, oldName)) {
-    changes.aliasUsage = { ...aliasUsage, [newName]: aliasUsage[oldName] };
-    delete changes.aliasUsage[oldName];
-  }
-
-  // Only rename the command, keeping search terms and path arguments intact.
-  const updated = Object.create(null);
-  for (const [name, commands] of Object.entries(collections)) {
-    const result = commands.split(",").map((command) =>
-      command.replace(/^(\s*)(\S+)/, (match, space, key) =>
-        key === oldName ? space + newName : match)
-    ).join(",");
-    if (result !== commands) {
-      updated[name] = result;
+    const renamed = { ...aliases, [newName]: aliases[oldName] };
+    delete renamed[oldName];
+    const changes = { aliases: renamed };
+    if (Object.hasOwn(aliasUsage, oldName)) {
+      changes.aliasUsage = { ...aliasUsage, [newName]: aliasUsage[oldName] };
+      delete changes.aliasUsage[oldName];
     }
-  }
-  if (Object.keys(updated).length) changes.collections = { ...collections, ...updated };
-  await browser.storage.sync.set(changes);
+
+    // Only rename the command, keeping search terms and path arguments intact.
+    const updated = Object.create(null);
+    for (const [name, commands] of Object.entries(collections)) {
+      const result = commands.split(",").map((command) =>
+        command.replace(/^(\s*)(\S+)/, (match, space, key) =>
+          key === oldName ? space + newName : match)
+      ).join(",");
+      if (result !== commands) {
+        updated[name] = result;
+      }
+    }
+    if (Object.keys(updated).length) changes.collections = { ...collections, ...updated };
+    await browser.storage.sync.set(changes);
+  });
 }
 
 export function validateBackup(data) {
@@ -69,11 +78,13 @@ export function validateBackup(data) {
 }
 
 export async function mergeBackup(data) {
-  validateBackup(data);
-  const latest = await browser.storage.sync.get(defaults);
-  const changes = {};
-  for (const key of ["aliases", "collections", "aliasUsage"]) {
-    if (data[key]) changes[key] = { ...latest[key], ...data[key] };
-  }
-  await browser.storage.sync.set(changes);
+  return withStorageLock(async () => {
+    validateBackup(data);
+    const latest = await browser.storage.sync.get(defaults);
+    const changes = {};
+    for (const key of ["aliases", "collections", "aliasUsage"]) {
+      if (data[key]) changes[key] = { ...latest[key], ...data[key] };
+    }
+    await browser.storage.sync.set(changes);
+  });
 }

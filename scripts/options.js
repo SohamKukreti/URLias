@@ -1,4 +1,4 @@
-import { addAlias, loadDefaultAliases, updateMap, defaults, mergeBackup, validateBackup } from "./storage.js";
+import { addAlias, loadDefaultAliases, updateMap, defaults, mergeBackup, validateBackup, withStorageLock } from "./storage.js";
 import { bindAliasEdits, createRow, save, watchStorage } from "./editor.js";
 import { handleAlias, handleCollection } from "./utility.js";
 
@@ -371,7 +371,7 @@ function updateStatistics() {
 
 async function resetUsage() {
   if (await showConfirm("Reset all usage statistics? This cannot be undone.")) {
-    await save(browser.storage.sync.set({ aliasUsage: {} }), showNotification, "Usage statistics reset!");
+    await save(withStorageLock(() => browser.storage.sync.set({ aliasUsage: {} })), showNotification, "Usage statistics reset!");
   }
 }
 
@@ -383,7 +383,7 @@ async function resetAllData() {
   );
 
   if (userInput === confirmText) {
-    if (await save(browser.storage.sync.clear(), showNotification, "All data has been reset!")) {
+    if (await save(withStorageLock(() => browser.storage.sync.clear()), showNotification, "All data has been reset!")) {
       selectedAliases = [];
       renderHashtagInput();
       updateHiddenAliases();

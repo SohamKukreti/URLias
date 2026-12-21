@@ -1,3 +1,4 @@
+import { locks } from "node:worker_threads";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { addAlias, mergeBackup, renameAlias } from "../scripts/storage.js";
 import { save } from "../scripts/editor.js";
@@ -16,6 +17,7 @@ beforeEach(() => {
     get: async (defaults) => structuredClone({ ...defaults, ...state }),
     set: vi.fn(async (values) => Object.assign(state, values))
   };
+  vi.stubGlobal("navigator", { locks });
   vi.stubGlobal("browser", { storage: { sync } });
 });
 
@@ -64,4 +66,9 @@ it("reports failed writes without reporting success", async () => {
 
 it("only resolves saved aliases", () => {
   expect(resolveAlias("constructor", {}, "search").aliasKey).toBeUndefined();
+});
+
+it("preserves both additions when saves overlap", async () => {
+  await Promise.all([addAlias("a", "a.com"), addAlias("b", "b.com")]);
+  expect(state.aliases).toMatchObject({ a: "a.com", b: "b.com" });
 });

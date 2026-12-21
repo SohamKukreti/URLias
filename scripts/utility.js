@@ -1,3 +1,4 @@
+import { updateMap } from "./storage.js";
 import { resolveAlias } from "./url.js";
 
 /* ---------- performance optimizations ---------- */
@@ -59,9 +60,9 @@ let storageCache = {
 
 export async function incrementAliasUsage(aliasName) {
     try {
-      const { aliasUsage = {} } = await browser.storage.sync.get("aliasUsage");
-      aliasUsage[aliasName] = (aliasUsage[aliasName] || 0) + 1;
-      await browser.storage.sync.set({ aliasUsage });
+      await updateMap("aliasUsage", (usage) => {
+        usage.set(aliasName, (usage.get(aliasName) || 0) + 1);
+      });
     } catch (error) {
       console.error("Error incrementing alias usage:", error);
     }

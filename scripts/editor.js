@@ -14,13 +14,22 @@ export function createRow(type, name, value, usage = 0) {
 
 // Apply changed keys only, so unrelated updates leave form inputs intact.
 export function watchStorage(render, notify) {
+  let pending = {};
+  function flush() {
+    if (document.activeElement?.isContentEditable || !Object.keys(pending).length) return;
+    const data = pending;
+    pending = {};
+    render(data);
+  }
+
+  // Let focus settle first. Tabbing to another editable field keeps its draft.
+  document.addEventListener("focusout", () => setTimeout(flush, 0));
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== "sync") return;
-    const data = {};
     for (const key of Object.keys(defaults)) {
-      if (changes[key]) data[key] = changes[key].newValue ?? defaults[key];
+      if (changes[key]) pending[key] = changes[key].newValue ?? defaults[key];
     }
-    render(data);
+    flush();
   });
   browser.storage.sync.get(defaults).then(render).catch((error) => {
     notify("Could not load settings: " + error.message);
@@ -39,6 +48,15 @@ export async function save(operation, notify, message) {
 }
 
 export function bindAliasEdits(list, showNotification) {
+  for (const field of list.querySelectorAll("[contenteditable]")) {
+    field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        field.blur();
+      }
+    });
+  }
+
   list.querySelectorAll(".alias-url").forEach((div) => {
     const original = div.textContent;
     div.addEventListener("blur", async () => {

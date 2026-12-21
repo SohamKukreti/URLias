@@ -1,3 +1,4 @@
+import { locks } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const aliases = { gh: "https://github.com", docs: "https://example.org" };
@@ -9,6 +10,7 @@ describe("Firefox address bar", () => {
   beforeEach(async () => {
     vi.resetModules();
     usage = { gh: 3 };
+    vi.stubGlobal("navigator", { locks });
     vi.stubGlobal("browser", {
       omnibox: {
         setDefaultSuggestion: vi.fn(),
