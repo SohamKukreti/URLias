@@ -32,7 +32,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const searchInput = document.getElementById("search-aliases");
   let currentAliases = {};
-
+  let editPort = null;
+  function reportUrlEdit(alias, url) {
+    if (!editPort) {
+      editPort = chrome.runtime.connect({ name: "popup-url-edits" });
+      editPort.onDisconnect.addListener(() => { editPort = null; });
+    }
+    editPort.postMessage({ alias, url });
+  }
   function filterAliases(searchTerm) {
     const filteredEntries = Object.entries(currentAliases).filter(([alias, url]) => {
       const search = searchTerm.toLowerCase();
@@ -80,6 +87,10 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     document.querySelectorAll(".alias-url").forEach((div) => {
+      div.addEventListener("input", (e) => {
+        const alias = e.target.getAttribute("data-alias");
+        reportUrlEdit(alias, e.target.textContent.trim());
+      });
       div.addEventListener("blur", (e) => {
         const alias = e.target.getAttribute("data-alias");
         const newUrl = e.target.textContent.trim();
