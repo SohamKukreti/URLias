@@ -47,37 +47,46 @@ export async function save(operation, notify, message) {
   }
 }
 
-export function bindAliasEdits(list, showNotification) {
-  for (const field of list.querySelectorAll("[contenteditable]")) {
-    field.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        field.blur();
-      }
+export function bindAliasEdits(list, notify) {
+  bindEdits(list, "alias", notify, (alias, value, rename) => {
+    if (rename) return renameAlias(alias, value);
+    return updateMap("aliases", (aliases) => {
+      if (!aliases.has(alias)) throw new Error("Alias no longer exists.");
+      aliases.set(alias, value);
     });
+  });
+}
+
+// Edits in a row can continue while a redraw is deferred. Resolve its name
+// after the previous save, so tabbing from a rename into the URL works.
+export function bindEdits(list, type, notify, write) {
+  for (const row of list.querySelectorAll("." + type + "-entry")) {
+    let pending = Promise.resolve();
+    for (const field of row.querySelectorAll("[contenteditable]")) {
+      let saved = field.textContent;
+      const rename = field.classList.contains(type + "-name");
+      field.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          field.blur();
+        }
+      });
+      field.addEventListener("blur", () => {
+        const value = field.textContent.trim();
+        pending = pending.then(async () => {
+          if (value === saved) return;
+          if (!value || !await save(write(field.dataset[type], value, rename), notify)) {
+            if (field.textContent.trim() === value) field.textContent = saved;
+            return;
+          }
+          saved = value;
+          if (rename) {
+            for (const element of row.querySelectorAll("[data-" + type + "]")) {
+              element.dataset[type] = value;
+            }
+          }
+        });
+      });
+    }
   }
-
-  list.querySelectorAll(".alias-url").forEach((div) => {
-    const original = div.textContent;
-    div.addEventListener("blur", async () => {
-      const alias = div.dataset.alias;
-      const url = div.textContent.trim();
-      if (url === original) return;
-      if (!url || !await save(updateMap("aliases", (aliases) => {
-        if (!aliases.has(alias)) throw new Error("Alias no longer exists.");
-        aliases.set(alias, url);
-      }), showNotification)) div.textContent = original;
-    });
-  });
-
-  list.querySelectorAll(".alias-name").forEach((div) => {
-    div.addEventListener("blur", async () => {
-      const oldName = div.dataset.alias;
-      const name = div.textContent.trim();
-      if (name === oldName) return;
-      if (!name || !await save(renameAlias(oldName, name), showNotification)) {
-        div.textContent = oldName;
-      }
-    });
-  });
 }

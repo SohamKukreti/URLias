@@ -1,5 +1,5 @@
 import { addAlias, loadDefaultAliases, updateMap, defaults, mergeBackup, validateBackup, withStorageLock } from "./storage.js";
-import { bindAliasEdits, createRow, save, watchStorage } from "./editor.js";
+import { bindAliasEdits, bindEdits, createRow, save, watchStorage } from "./editor.js";
 import { handleAlias, handleCollection } from "./utility.js";
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -336,25 +336,18 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     });
 
-    for (const field of document.querySelectorAll(".collection-name, .collection-aliases")) {
-      field.addEventListener("blur", async () => {
-        const name = field.dataset.collection;
-        const rename = field.classList.contains("collection-name");
-        const original = rename ? name : currentCollections[name];
-        const value = field.textContent.trim();
-        if (value === original) return;
-        if (!value || !await save(updateMap("collections", (items) => {
-          if (!items.has(name)) throw new Error("Collection no longer exists.");
-          if (rename) {
-            if (items.has(value)) throw new Error("Collection already exists.");
-            items.set(value, items.get(name));
-            items.delete(name);
-          } else {
-            items.set(name, value);
-          }
-        }), showNotification)) field.textContent = original;
+    bindEdits(collectionsList, "collection", showNotification, (name, value, rename) => {
+      return updateMap("collections", (items) => {
+        if (!items.has(name)) throw new Error("Collection no longer exists.");
+        if (rename) {
+          if (items.has(value)) throw new Error("Collection already exists.");
+          items.set(value, items.get(name));
+          items.delete(name);
+        } else {
+          items.set(name, value);
+        }
       });
-    }
+    });
   }
 
 function updateStatistics() {
