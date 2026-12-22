@@ -397,6 +397,11 @@
     font-family: var(--terminal-font);
     font-size: 1rem;
     flex: 1;
+    position: relative;
+  }
+
+  .hashtag-suggestions {
+    top: 100%;
   }
   
   .hashtag-tag {
