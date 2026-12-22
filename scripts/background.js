@@ -119,11 +119,13 @@ const commandMap = {"quick-alias-1": 0, "quick-alias-2": 1, "quick-alias-3": 2 }
 chrome.commands.onCommand.addListener(async(command) => {
   
   const index = commandMap[command];
-  if(index == undefined) return;
+  if(index === undefined) return;
   try {
     const {aliases, aliasUsage, searchTrigger} = await loadStorageData();
     const target = getMostFrequentlyUsedAliases(aliases, aliasUsage,3)[index];
-    }catch (error) {
-        console.error("Error handling shortcut command:", error);
-    }
+    if(!target) return;
+    handleAlias(target.name, aliases, searchTrigger, true);
+  }catch (error) {
+    console.error("Error handling shortcut command:", error);
+  }
 });

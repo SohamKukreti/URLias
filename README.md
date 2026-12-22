@@ -93,8 +93,8 @@ Type `go`, a space, then an alias in the address bar. Here `gh` opens GitHub:
 
 ### Using Shortcuts
 
-- Use `Ctrl+shift+1/2/3` on Windows or `MacCtrl+shift+1/2/3` on Mac to quicky access your top 3 aliases.
-- The shortcuts can be changed at `chrome://extensions/shortcuts` for chrome or your browser's extenstion settings.
+- Use `Ctrl+shift+1/2/3` on Windows or `MacCtrl+shift+1/2/3` on Mac to quickly access your top 3 aliases.
+- The shortcuts can be changed at `chrome://extensions/shortcuts` for chrome or your browser's extension settings.
 - In case the shortcuts overlap with any of the pre-installed extension shortcuts/browser shortcuts, it is recommended to change them as described earlier.
 - **Note:** The suggested keybinds are applied only to fresh installs. Users who already have URLias may have to use the extension settings of their browser to manually set them.
 
