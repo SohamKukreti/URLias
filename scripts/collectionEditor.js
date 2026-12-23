@@ -51,7 +51,9 @@ export function createCollectionEditor({
   function createAliasInput() {
     const input = document.createElement("input");
     input.type = "text";
-    input.placeholder = selectedAliases.length ? addPlaceholder : "Type alias name...";
+    input.id = "collection-member";
+    input.setAttribute("aria-label", "Collection alias, press Enter to add");
+    input.placeholder = selectedAliases.length ? addPlaceholder : "Alias + Enter";
     input.autocomplete = "off";
     input.addEventListener("input", function() {
       showAliasSuggestions(this.value);

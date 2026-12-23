@@ -1,40 +1,46 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>URLias</title>
+  <link rel="stylesheet" href="../assets/terminal.css">
   <link rel="stylesheet" type="text/css" href="../assets/popupStyles.css">
   <link rel="stylesheet" href="/assets/feedback.css">
 </head>
 <body>
-  <h3>Set Alias</h3>
+  <header>
+    <h1>URLias</h1>
+    <button id="options-btn">Options ↗</button>
+  </header>
+  <h2>New alias</h2>
   <form id="alias-form">
-    <input id="alias" placeholder="Alias (e.g. yt)" required />
-    <input id="url" placeholder="URL (e.g. https://youtube.com)" required />
+    <input id="alias" aria-label="Alias" placeholder="Alias" required />
+    <input id="url" aria-label="Destination URL" placeholder="URL" required />
     <button type="submit">Save</button>
   </form>
-  <div class="button-stack" style="margin-top:10px;">
-    <button id="load-defaults-btn">Load Default Aliases</button>
-    <button id="options-btn">Options</button>
-  </div>
   <div id="aliases">
-    <h4>Saved Aliases</h4>
-    <input type="text" id="search-aliases" placeholder="Search aliases or URLs..." />
+    <div class="list-heading">
+      <h2>Saved aliases</h2>
+      <button id="load-defaults-btn">Load defaults</button>
+    </div>
+    <input type="text" id="search-aliases" aria-label="Search aliases or URLs" placeholder="Search aliases or URLs..." />
     <div id="alias-list">Loading...</div>
   </div>
   <div id="search-trigger-section">
-    <label for="search-trigger">Search trigger word:</label>
+    <label for="search-trigger">Search trigger</label>
     <div class="search-trigger-row">
       <input id="search-trigger" placeholder="e.g. search, find, lookup" />
       <button id="save-search-trigger">Save</button>
     </div>
   </div>
   <div id="collections-section">
-    <h4>Collections</h4>
+    <h2>Collections</h2>
     <form id="collection-form">
-      <input id="collection-name" placeholder="Collection name (e.g. work)" required />
-      <div id="collection-aliases-input" class="hashtag-input" tabindex="0"></div>
+      <input id="collection-name" aria-label="Collection name" placeholder="Collection name" required />
+      <div id="collection-aliases-input" class="hashtag-input"></div>
       <input type="hidden" id="collection-aliases" name="collection-aliases" />
-      <button type="submit">Save Collection</button>
+      <button type="submit">Save collection</button>
     </form>
     <div id="collections-list">Loading...</div>
   </div>
