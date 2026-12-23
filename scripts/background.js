@@ -113,3 +113,19 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
     console.error("Error handling omnibox input:", error);
   }
 });
+
+//Command shortcuts for quick access to most-used aliases
+const commandMap = {"quick-alias-1": 0, "quick-alias-2": 1, "quick-alias-3": 2 };
+chrome.commands.onCommand.addListener(async(command) => {
+  
+  const index = commandMap[command];
+  if(index === undefined) return;
+  try {
+    const {aliases, aliasUsage, searchTrigger} = await loadStorageData();
+    const target = getMostFrequentlyUsedAliases(aliases, aliasUsage,3)[index];
+    if(!target) return;
+    handleAlias(target.name, aliases, searchTrigger, true);
+  }catch (error) {
+    console.error("Error handling shortcut command:", error);
+  }
+});
