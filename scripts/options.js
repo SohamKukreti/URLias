@@ -1,4 +1,5 @@
-import { defaultAliases } from "./builtIns.js";
+import { createCollectionEditor } from "./collectionEditor.js";
+import * as storage from "./storage.js";
 import { handleAlias } from "./utility.js";
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -18,10 +19,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const searchTriggerInput = document.getElementById("search-trigger");
   const saveSearchTriggerBtn = document.getElementById("save-search-trigger");
 
-  const collectionForm = document.getElementById("collection-form");
-  const collectionNameInput = document.getElementById("collection-name");
-  const collectionAliasesInput = document.getElementById("collection-aliases-input");
-  const collectionAliasesHidden = document.getElementById("collection-aliases");
   const collectionsList = document.getElementById("collections-list");
 
   const totalAliasesSpan = document.getElementById("total-aliases");
@@ -34,7 +31,17 @@ document.addEventListener("DOMContentLoaded", function () {
   let currentAliases = {};
   let currentCollections = {};
   let currentUsage = {};
-  let selectedAliases = [];
+
+  const collectionEditor = createCollectionEditor({
+    getAliases: () => currentAliases,
+    notify: showNotification,
+    onSaved: (name, collections) => {
+      currentCollections = collections;
+      showNotification(`Collection '${name}' saved!`);
+      displayCollections();
+      updateStatistics();
+    }
+  });
 
   // Load all data on startup
   loadAllData();
@@ -50,7 +57,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   saveSearchTriggerBtn.addEventListener("click", saveSearchTrigger);
 
-  collectionForm.addEventListener("submit", saveCollection);
   resetUsageBtn.addEventListener("click", resetUsage);
   resetAllBtn.addEventListener("click", resetAllData);
 
@@ -69,7 +75,7 @@ document.addEventListener("DOMContentLoaded", function () {
       displayCollections();
       loadSettings(data);
       updateStatistics();
-      renderHashtagInput();
+      collectionEditor.render();
     } catch (error) {
       console.error("Error loading data:", error);
     }
@@ -191,7 +197,7 @@ document.addEventListener("DOMContentLoaded", function () {
     displayAliases();
   }
 
-  function saveAlias(event) {
+  async function saveAlias(event) {
     event.preventDefault();
 
     const alias = aliasInput.value.trim();
@@ -202,77 +208,50 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    if (currentAliases[alias]) {
+    const aliases = await storage.addAlias(alias, url);
+    if (!aliases) {
       showNotification(`Alias "${alias}" already exists.`);
       return;
     }
 
-    currentAliases[alias] = url;
-    chrome.storage.sync.set({ aliases: currentAliases }, () => {
-      aliasInput.value = "";
-      urlInput.value = "";
-      displayAliases();
-      updateStatistics();
-      renderHashtagInput();
-      showNotification(`Alias "${alias}" added successfully!`);
-    });
+    aliasInput.value = "";
+    urlInput.value = "";
+    showUpdatedAliases(aliases);
+    showNotification(`Alias "${alias}" added successfully!`);
   }
 
-  function saveEditedAlias(alias, newUrl) {
-    currentAliases[alias] = newUrl;
-    chrome.storage.sync.set({ aliases: currentAliases }, () => {
-      showNotification(`Alias "${alias}" updated!`);
-    });
+  // Refresh everything on the page that depends on the aliases
+  function showUpdatedAliases(aliases) {
+    currentAliases = aliases;
+    displayAliases();
+    updateStatistics();
+    collectionEditor.render();
+  }
+
+  async function saveEditedAlias(alias, newUrl) {
+    currentAliases = await storage.updateAliasUrl(alias, newUrl);
+    showNotification(`Alias "${alias}" updated!`);
   }
 
   async function deleteAlias(alias) {
     if (await showConfirm(`Are you sure you want to delete the alias "${alias}"?`)) {
-      delete currentAliases[alias];
-      chrome.storage.sync.set({ aliases: currentAliases }, () => {
-        displayAliases();
-        updateStatistics();
-        renderHashtagInput();
-        showNotification(`Alias "${alias}" deleted!`);
-      });
+      showUpdatedAliases(await storage.deleteAlias(alias));
+      showNotification(`Alias "${alias}" deleted!`);
     }
   }
 
-  function renameAlias(oldAlias, newAlias) {
-    currentAliases[newAlias] = currentAliases[oldAlias];
-    delete currentAliases[oldAlias];
-
-    // Also update usage data
-    if (currentUsage[oldAlias]) {
-      currentUsage[newAlias] = currentUsage[oldAlias];
-      delete currentUsage[oldAlias];
-      chrome.storage.sync.set({ aliasUsage: currentUsage });
-    }
-
-    chrome.storage.sync.set({ aliases: currentAliases }, () => {
-      displayAliases();
-      updateStatistics();
-      renderHashtagInput();
-      showNotification(`Alias renamed from "${oldAlias}" to "${newAlias}"!`);
-    });
+  async function renameAlias(oldAlias, newAlias) {
+    const { aliases, aliasUsage } = await storage.renameAlias(oldAlias, newAlias);
+    currentUsage = aliasUsage;
+    showUpdatedAliases(aliases);
+    showNotification(`Alias renamed from "${oldAlias}" to "${newAlias}"!`);
   }
 
   async function loadDefaults() {
     if (await showConfirm("This will add default aliases. Existing aliases will not be overwritten. Continue?")) {
-      let addedCount = 0;
-
-      for (const [alias, url] of Object.entries(defaultAliases)) {
-        if (!currentAliases[alias]) {
-          currentAliases[alias] = url;
-          addedCount++;
-        }
-      }
-
-      chrome.storage.sync.set({ aliases: currentAliases }, () => {
-        displayAliases();
-        updateStatistics();
-        renderHashtagInput();
-        showNotification(`Added ${addedCount} default aliases!`);
-      });
+      const { aliases, addedCount } = await storage.addDefaultAliases();
+      showUpdatedAliases(aliases);
+      showNotification(`Added ${addedCount} default aliases!`);
     }
   }
 
@@ -332,7 +311,7 @@ document.addEventListener("DOMContentLoaded", function () {
             displayAliases();
             displayCollections();
             updateStatistics();
-            renderHashtagInput();
+            collectionEditor.render();
             showNotification("Data imported successfully!");
           });
         }
@@ -358,79 +337,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     chrome.storage.sync.set({ searchTrigger: trigger }, () => {
       showNotification(`Search trigger word set to '${trigger}'!`);
-    });
-  }
-
-  // Collection functions (simplified from popup.js)
-  function renderHashtagInput() {
-    collectionAliasesInput.innerHTML = "";
-    selectedAliases.forEach((alias, idx) => {
-      const tag = document.createElement("span");
-      tag.className = "hashtag-tag";
-      tag.textContent = alias;
-
-      const remove = document.createElement("span");
-      remove.className = "remove-tag";
-      remove.textContent = "×";
-      remove.addEventListener("click", (e) => {
-        e.stopPropagation();
-        selectedAliases = selectedAliases.filter(a => a !== alias);
-        renderHashtagInput();
-        updateHiddenAliases();
-      });
-      tag.appendChild(remove);
-      collectionAliasesInput.appendChild(tag);
-    });
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.placeholder = selectedAliases.length ? "Add another alias..." : "Type alias name...";
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && this.value.trim()) {
-        e.preventDefault();
-        addAliasTag(this.value.trim());
-        this.value = "";
-      } else if (e.key === "Backspace" && !this.value && selectedAliases.length) {
-        selectedAliases.pop();
-        renderHashtagInput();
-        updateHiddenAliases();
-      }
-    });
-    collectionAliasesInput.appendChild(input);
-  }
-
-  function addAliasTag(alias) {
-    if (!selectedAliases.includes(alias)) {
-      selectedAliases.push(alias);
-      renderHashtagInput();
-      updateHiddenAliases();
-    }
-  }
-
-  function updateHiddenAliases() {
-    collectionAliasesHidden.value = selectedAliases.join(",");
-  }
-
-  function saveCollection(e) {
-    e.preventDefault();
-    const name = collectionNameInput.value.trim();
-    if (!name) {
-      showNotification("Collection name required");
-      return;
-    }
-    if (!selectedAliases.length) {
-      showNotification("Add at least one alias to the collection");
-      return;
-    }
-
-    currentCollections[name] = selectedAliases.join(",");
-    chrome.storage.sync.set({ collections: currentCollections }, () => {
-      showNotification(`Collection '${name}' saved!`);
-      collectionNameInput.value = "";
-      selectedAliases = [];
-      renderHashtagInput();
-      displayCollections();
-      updateStatistics();
     });
   }
 
@@ -485,12 +391,10 @@ document.addEventListener("DOMContentLoaded", function () {
       button.addEventListener("click", async (e) => {
         const name = e.target.getAttribute("data-collection");
         if (await showConfirm(`Delete collection '${name}'?`)) {
-          delete currentCollections[name];
-          chrome.storage.sync.set({ collections: currentCollections }, () => {
-            displayCollections();
-            updateStatistics();
-            showNotification(`Collection '${name}' deleted!`);
-          });
+          currentCollections = await storage.deleteCollection(name);
+          displayCollections();
+          updateStatistics();
+          showNotification(`Collection '${name}' deleted!`);
         }
       }
       );
@@ -577,12 +481,11 @@ function resetAllData() {
       currentAliases = {};
       currentCollections = {};
       currentUsage = {};
-      selectedAliases = [];
 
       displayAliases();
       displayCollections();
       updateStatistics();
-      renderHashtagInput();
+      collectionEditor.clear();
       loadSettings({});
 
       showNotification("All data has been reset!");
