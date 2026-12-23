@@ -1,7 +1,8 @@
 import { locks } from "node:worker_threads";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { addAlias, mergeBackup, renameAlias } from "../scripts/storage.js";
-import { save } from "../scripts/editor.js";
+import { defaultAliases } from "../scripts/builtIns.js";
+import { addAlias, loadDefaultAliases, mergeBackup, renameAlias } from "../scripts/storage.js";
+import { bindEdits, save } from "../scripts/editor.js";
 import { resolveAlias } from "../scripts/url.js";
 
 let state;
@@ -71,4 +72,43 @@ it("only resolves saved aliases", () => {
 it("preserves both additions when saves overlap", async () => {
   await Promise.all([addAlias("a", "a.com"), addAlias("b", "b.com")]);
   expect(state.aliases).toMatchObject({ a: "a.com", b: "b.com" });
+});
+
+it("counts only newly added defaults and preserves customized URLs", async () => {
+  const names = Object.keys(defaultAliases);
+  state.aliases = { [names[0]]: "custom.example" };
+  const notify = vi.fn();
+  await save(loadDefaultAliases(), notify, (count) => `Added ${count} default aliases!`);
+  expect(notify).toHaveBeenCalledWith(`Added ${names.length - 1} default aliases!`);
+  expect(state.aliases[names[0]]).toBe("custom.example");
+  expect(await loadDefaultAliases()).toBe(0);
+});
+
+it.each([
+  ["alias", "github.com", "example.org", 'Alias "new" updated!'],
+  ["collection", "gh, docs", "docs", "Collection 'new' updated!"]
+])("notifies after a queued %s rename and edit using the saved name", async (type, initial, edited, message) => {
+  function field(textContent, rename) {
+    return Object.assign(new EventTarget(), {
+      textContent,
+      dataset: { [type]: "old" },
+      classList: { contains: (name) => rename && name === type + "-name" }
+    });
+  }
+  const name = field("old", true);
+  const value = field(initial, false);
+  const row = { querySelectorAll: () => [name, value] };
+  const write = vi.fn().mockResolvedValue(undefined);
+  const notify = vi.fn();
+  bindEdits({ querySelectorAll: () => [row] }, type, notify, write);
+
+  name.textContent = "new";
+  name.dispatchEvent(new Event("blur"));
+  value.textContent = edited;
+  value.dispatchEvent(new Event("blur"));
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledTimes(2));
+
+  expect(write.mock.calls).toEqual([["old", "new", true], ["new", edited, false]]);
+  const label = type === "alias" ? "Alias" : "Collection";
+  expect(notify.mock.calls).toEqual([[`${label} renamed from "old" to "new"!`], [message]]);
 });

@@ -38,8 +38,8 @@ export function watchStorage(render, notify) {
 
 export async function save(operation, notify, message) {
   try {
-    await operation;
-    if (message) notify(message);
+    const result = await operation;
+    if (message) notify(typeof message === "function" ? message(result) : message);
     return true;
   } catch (error) {
     notify("Could not save: " + error.message);
@@ -60,6 +60,7 @@ export function bindAliasEdits(list, notify) {
 // Edits in a row can continue while a redraw is deferred. Resolve its name
 // after the previous save, so tabbing from a rename into the URL works.
 export function bindEdits(list, type, notify, write) {
+  const label = type === "alias" ? "Alias" : "Collection";
   for (const row of list.querySelectorAll("." + type + "-entry")) {
     let pending = Promise.resolve();
     for (const field of row.querySelectorAll("[contenteditable]")) {
@@ -75,7 +76,11 @@ export function bindEdits(list, type, notify, write) {
         const value = field.textContent.trim();
         pending = pending.then(async () => {
           if (value === saved) return;
-          if (!value || !await save(write(field.dataset[type], value, rename), notify)) {
+          const name = field.dataset[type];
+          const message = rename
+            ? `${label} renamed from "${name}" to "${value}"!`
+            : type === "alias" ? `Alias "${name}" updated!` : `Collection '${name}' updated!`;
+          if (!value || !await save(write(name, value, rename), notify, message)) {
             if (field.textContent.trim() === value) field.textContent = saved;
             return;
           }

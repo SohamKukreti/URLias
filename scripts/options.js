@@ -71,7 +71,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const sortedAliases = getSortedAliases();
     if (!sortedAliases.length) {
-      aliasList.innerHTML = '<div class="empty-state">No aliases found.</div>';
+      aliasList.innerHTML = '<div class="empty-state">No aliases found. Add some aliases to get started!</div>';
       return;
     }
 
@@ -150,7 +150,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   async function loadDefaults() {
     if (await showConfirm("This will add default aliases. Existing aliases will not be overwritten. Continue?")) {
-      await save(loadDefaultAliases(), showNotification, "Loaded default aliases!");
+      await save(loadDefaultAliases(), showNotification, (count) => `Added ${count} default aliases!`);
     }
   }
 

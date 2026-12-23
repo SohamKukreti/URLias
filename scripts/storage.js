@@ -12,8 +12,9 @@ export async function updateMap(key, edit) {
   return withStorageLock(async () => {
     const data = await browser.storage.sync.get({ [key]: {} });
     const entries = new Map(Object.entries(data[key]));
-    edit(entries);
+    const result = edit(entries);
     await browser.storage.sync.set({ [key]: Object.fromEntries(entries) });
+    return result;
   });
 }
 
@@ -26,9 +27,11 @@ export function addAlias(alias, url) {
 
 export function loadDefaultAliases() {
   return updateMap("aliases", (aliases) => {
+    const previousSize = aliases.size;
     for (const [name, url] of Object.entries(defaultAliases)) {
       if (!aliases.has(name)) aliases.set(name, url);
     }
+    return aliases.size - previousSize;
   });
 }
 
