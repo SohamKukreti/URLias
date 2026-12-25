@@ -1,3 +1,4 @@
+import { createCollectionEditor } from "./collectionEditor.js";
 import { addAlias, loadDefaultAliases, updateMap } from "./storage.js";
 import { bindAliasEdits, createRow, save, waitForRow, watchStorage } from "./editor.js";
 
@@ -21,6 +22,39 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const searchInput = document.getElementById("search-aliases");
   let currentAliases = {};
+  // Keep unsaved URL edits here and mirror them to the background page over a
+  // port so closing the popup by clicking the web page still saves them.
+  const pendingUrlEdits = {};
+  let editPort = null;
+  let closing = false;
+  window.addEventListener("pagehide", () => { closing = true; });
+
+  function sendPendingUrlEdits() {
+    if (closing) return;
+    if (!editPort) {
+      editPort = browser.runtime.connect({ name: "popup-url-edits" });
+      editPort.onDisconnect.addListener(() => {
+        editPort = null;
+        if (!closing && Object.keys(pendingUrlEdits).length) sendPendingUrlEdits();
+      });
+    }
+    editPort.postMessage(pendingUrlEdits);
+  }
+
+  function handleUrlEdit(alias, value, event) {
+    if (event === "input") {
+      if (value) pendingUrlEdits[alias] = value;
+      else delete pendingUrlEdits[alias];
+    } else if (event === "settled") {
+      if (!Object.hasOwn(pendingUrlEdits, alias) || pendingUrlEdits[alias] !== value) return;
+      delete pendingUrlEdits[alias];
+    } else if (event === "renamed") {
+      if (!Object.hasOwn(pendingUrlEdits, alias)) return;
+      if (!Object.hasOwn(pendingUrlEdits, value)) pendingUrlEdits[value] = pendingUrlEdits[alias];
+      delete pendingUrlEdits[alias];
+    }
+    sendPendingUrlEdits();
+  }
 
   function filterAliases(searchTerm) {
     const filteredEntries = Object.entries(currentAliases).filter(
@@ -65,7 +99,7 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     });
 
-    bindAliasEdits(aliasList, showNotification);
+    bindAliasEdits(aliasList, showNotification, handleUrlEdit);
   }
 
   async function saveAlias(event) {
@@ -87,8 +121,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   async function deleteAlias(alias) {
     if (await showConfirm(`Are you sure you want to delete the alias "${alias}"?`)) {
-      await save(updateMap("aliases", (aliases) => aliases.delete(alias)),
-        showNotification, `Alias "${alias}" deleted!`);
+      if (await save(updateMap("aliases", (aliases) => aliases.delete(alias)),
+        showNotification, `Alias "${alias}" deleted!`)) {
+        if (Object.hasOwn(pendingUrlEdits, alias)) {
+          delete pendingUrlEdits[alias];
+          sendPendingUrlEdits();
+        }
+      }
     }
   }
 
@@ -110,160 +149,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
   // --- Collections Section Logic ---
-  const collectionForm = document.getElementById("collection-form");
-  const collectionNameInput = document.getElementById("collection-name");
-  const collectionAliasesInput = document.getElementById(
-    "collection-aliases-input",
-  );
-  const collectionAliasesHidden = document.getElementById("collection-aliases");
   const collectionsList = document.getElementById("collections-list");
-
-  let selectedAliases = [];
   let collections = {};
 
-  function renderHashtagInput() {
-    collectionAliasesInput.innerHTML = "";
-    selectedAliases.forEach((alias, idx) => {
-      const tag = document.createElement("span");
-      tag.className = "hashtag-tag";
-      tag.textContent = alias;
-      if (idx === 0 && currentAliases[alias]) {
-        tag.title = "Recommended: This matches a saved alias.";
-        tag.style.borderColor = "#33ff33";
-        tag.style.boxShadow = "0 0 4px #33ff33";
-      }
-      const remove = document.createElement("span");
-      remove.className = "remove-tag";
-      remove.textContent = "×";
-      remove.addEventListener("click", (e) => {
-        e.stopPropagation();
-        selectedAliases = selectedAliases.filter((a) => a !== alias);
-        renderHashtagInput();
-        updateHiddenAliases();
-      });
-      tag.appendChild(remove);
-      collectionAliasesInput.appendChild(tag);
-    });
-    // Add input for searching/adding aliases
-    const input = document.createElement("input");
-    input.type = "text";
-    input.placeholder = selectedAliases.length
-      ? "Click to add alias..."
-      : "Type alias name...";
-    input.autocomplete = "off";
-    input.addEventListener("input", function () {
-      showAliasSuggestions(this.value);
-      if (selectedAliases.length === 0 && currentAliases[this.value.trim()]) {
-        this.style.borderColor = "#33ff33";
-        this.title = "Recommended: This matches a saved alias.";
-      } else {
-        this.style.borderColor = "var(--terminal-text-dim)";
-        this.title = "";
-      }
-    });
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && this.value.trim()) {
-        e.preventDefault();
-        addAliasTag(this.value.trim());
-        this.value = "";
-        hideAliasSuggestions();
-      } else if (
-        e.key === "Backspace" &&
-        !this.value &&
-        selectedAliases.length
-      ) {
-        selectedAliases.pop();
-        renderHashtagInput();
-        updateHiddenAliases();
-      }
-    });
-    input.addEventListener("focus", function () {
-      showAliasSuggestions(this.value);
-    });
-    input.addEventListener("blur", function () {
-      setTimeout(hideAliasSuggestions, 100);
-    });
-    collectionAliasesInput.appendChild(input);
-  }
-
-  function addAliasTag(alias) {
-    if (!selectedAliases.includes(alias)) {
-      selectedAliases.push(alias);
-      renderHashtagInput();
-      updateHiddenAliases();
-    }
-  }
-
-  function updateHiddenAliases() {
-    collectionAliasesHidden.value = selectedAliases.join(",");
-  }
-
-  // Alias suggestions dropdown
-  let suggestionsDropdown = null;
-  function showAliasSuggestions(query) {
-    hideAliasSuggestions();
-    if (!query) return;
-    const suggestions = Object.keys(currentAliases).filter(
-      (a) =>
-        a.toLowerCase().includes(query.toLowerCase()) &&
-        !selectedAliases.includes(a),
-    );
-    if (!suggestions.length) return;
-    suggestionsDropdown = document.createElement("div");
-    suggestionsDropdown.className = "hashtag-suggestions";
-    suggestionsDropdown.style.position = "absolute";
-    suggestionsDropdown.style.background = "var(--terminal-bg)";
-    suggestionsDropdown.style.border = "1px solid var(--terminal-text-dim)";
-    suggestionsDropdown.style.zIndex = 10;
-    suggestionsDropdown.style.marginTop = "2px";
-    suggestionsDropdown.style.left = 0;
-    suggestionsDropdown.style.right = 0;
-    suggestions.forEach((alias) => {
-      const item = document.createElement("div");
-      item.textContent = alias;
-      item.className = "hashtag-suggestion-item";
-      item.style.padding = "4px 8px";
-      item.style.cursor = "pointer";
-      item.addEventListener("mousedown", function (e) {
-        e.preventDefault();
-        const input = collectionAliasesInput.querySelector("input");
-        if (input) {
-          input.value = alias;
-          input.focus();
-          input.setSelectionRange(alias.length, alias.length);
-        }
-        hideAliasSuggestions();
-      });
-      suggestionsDropdown.appendChild(item);
-    });
-    collectionAliasesInput.appendChild(suggestionsDropdown);
-  }
-  function hideAliasSuggestions() {
-    if (suggestionsDropdown && suggestionsDropdown.parentNode) {
-      suggestionsDropdown.parentNode.removeChild(suggestionsDropdown);
-    }
-    suggestionsDropdown = null;
-  }
-
-  collectionForm.addEventListener("submit", async function (e) {
-    e.preventDefault();
-    const name = collectionNameInput.value.trim();
-    if (!name) {
-      showNotification("Collection name required");
-      return;
-    }
-    if (!selectedAliases.length) {
-      showNotification("Add at least one alias to the collection");
-      return;
-    }
-    const commands = selectedAliases.join(",");
-    if (await save(updateMap("collections", (items) => items.set(name, commands)),
-      showNotification, `Collection '${name}' saved!`)) {
-      collectionNameInput.value = "";
-      selectedAliases = [];
-      renderHashtagInput();
-      updateHiddenAliases();
-    }
+  const collectionEditor = createCollectionEditor({
+    getAliases: () => currentAliases,
+    notify: showNotification,
+    addPlaceholder: "Click to add alias...",
+    highlightSaved: true
   });
 
   function renderCollectionsList() {
@@ -304,9 +197,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (data.aliases) {
       currentAliases = data.aliases;
       filterAliases(searchInput.value.trim());
-      const input = collectionAliasesInput.querySelector("input");
-      if (!input) renderHashtagInput();
-      else if (document.activeElement === input) showAliasSuggestions(input.value);
+      collectionEditor.refreshSuggestions();
     }
     if (data.collections) {
       collections = data.collections;

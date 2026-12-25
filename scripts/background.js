@@ -1,4 +1,5 @@
-import {getMostFrequentlyUsedAliases, getSortedAliases, handleAlias, handleCollection, loadStorageData } from "./utility.js";
+import { getMostFrequentlyUsedAliases, getSortedAliases, handleAlias, handleCollection, loadStorageData } from "./utility.js";
+import { withStorageLock } from "./storage.js";
 
   // Debounce function for omnibox suggestions
   let suggestionTimeout = null;
@@ -108,4 +109,48 @@ browser.omnibox.onInputEntered.addListener(async (text, disposition) => {
   } catch (error) {
     console.error("Error handling omnibox input:", error);
   }
+});
+
+// Command shortcuts for quick access to most-used aliases.
+const commandMap = { "quick-alias-1": 0, "quick-alias-2": 1, "quick-alias-3": 2 };
+browser.commands.onCommand.addListener(async (command) => {
+  if (!Object.hasOwn(commandMap, command)) return;
+  const index = commandMap[command];
+  try {
+    const { aliases, aliasUsage, searchTrigger } = await loadStorageData();
+    const target = getMostFrequentlyUsedAliases(aliases, aliasUsage, 3)[index];
+    if (!target) return;
+    await handleAlias(target.name, aliases, searchTrigger, "currentTab");
+  } catch (error) {
+    console.error("Error handling shortcut command:", error);
+  }
+});
+
+// Save unsaved popup URL edits when the popup closes before its blur save finishes.
+browser.runtime.onConnect.addListener((port) => {
+  if (port.name !== "popup-url-edits") return;
+  let pending = {};
+  port.onMessage.addListener((edits) => {
+    pending = edits && typeof edits === "object" ? edits : {};
+  });
+  port.onDisconnect.addListener(async () => {
+    const edits = Object.entries(pending);
+    if (!edits.length) return;
+    try {
+      await withStorageLock(async () => {
+        const { aliases = {} } = await browser.storage.sync.get({ aliases: {} });
+        let changed = false;
+        for (const [alias, url] of edits) {
+          // Skip aliases deleted or renamed in the meantime.
+          if (typeof url === "string" && url && Object.hasOwn(aliases, alias) && aliases[alias] !== url) {
+            aliases[alias] = url;
+            changed = true;
+          }
+        }
+        if (changed) await browser.storage.sync.set({ aliases });
+      });
+    } catch (error) {
+      console.error("Error saving pending popup URL edits:", error);
+    }
+  });
 });

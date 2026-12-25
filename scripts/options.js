@@ -1,3 +1,4 @@
+import { createCollectionEditor } from "./collectionEditor.js";
 import { addAlias, loadDefaultAliases, updateMap, defaults, mergeBackup, validateBackup, withStorageLock } from "./storage.js";
 import { bindAliasEdits, bindEdits, createRow, save, waitForRow, watchStorage } from "./editor.js";
 import { handleAlias, handleCollection } from "./utility.js";
@@ -19,10 +20,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const searchTriggerInput = document.getElementById("search-trigger");
   const saveSearchTriggerBtn = document.getElementById("save-search-trigger");
 
-  const collectionForm = document.getElementById("collection-form");
-  const collectionNameInput = document.getElementById("collection-name");
-  const collectionAliasesInput = document.getElementById("collection-aliases-input");
-  const collectionAliasesHidden = document.getElementById("collection-aliases");
   const collectionsList = document.getElementById("collections-list");
 
   const totalAliasesSpan = document.getElementById("total-aliases");
@@ -35,11 +32,17 @@ document.addEventListener("DOMContentLoaded", function () {
   let currentAliases = {};
   let currentCollections = {};
   let currentUsage = {};
-  let selectedAliases = [];
 
-  renderHashtagInput();
+  const collectionEditor = createCollectionEditor({
+    getAliases: () => currentAliases,
+    notify: showNotification
+  });
+
   watchStorage((data) => {
-    if (data.aliases) currentAliases = data.aliases;
+    if (data.aliases) {
+      currentAliases = data.aliases;
+      collectionEditor.refreshSuggestions();
+    }
     if (data.aliasUsage) currentUsage = data.aliasUsage;
     if (data.collections) {
       currentCollections = data.collections;
@@ -61,7 +64,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   saveSearchTriggerBtn.addEventListener("click", saveSearchTrigger);
 
-  collectionForm.addEventListener("submit", saveCollection);
   resetUsageBtn.addEventListener("click", resetUsage);
   resetAllBtn.addEventListener("click", resetAllData);
 
@@ -224,78 +226,6 @@ document.addEventListener("DOMContentLoaded", function () {
       `Search trigger word set to '${trigger}'!`);
   }
 
-  // Collection functions (simplified from popup.js)
-  function renderHashtagInput() {
-    collectionAliasesInput.innerHTML = "";
-    selectedAliases.forEach((alias, idx) => {
-      const tag = document.createElement("span");
-      tag.className = "hashtag-tag";
-      tag.textContent = alias;
-
-      const remove = document.createElement("span");
-      remove.className = "remove-tag";
-      remove.textContent = "×";
-      remove.addEventListener("click", (e) => {
-        e.stopPropagation();
-        selectedAliases = selectedAliases.filter(a => a !== alias);
-        renderHashtagInput();
-        updateHiddenAliases();
-      });
-      tag.appendChild(remove);
-      collectionAliasesInput.appendChild(tag);
-    });
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.placeholder = selectedAliases.length ? "Add another alias..." : "Type alias name...";
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && this.value.trim()) {
-        e.preventDefault();
-        addAliasTag(this.value.trim());
-        this.value = "";
-      } else if (e.key === "Backspace" && !this.value && selectedAliases.length) {
-        selectedAliases.pop();
-        renderHashtagInput();
-        updateHiddenAliases();
-      }
-    });
-    collectionAliasesInput.appendChild(input);
-  }
-
-  function addAliasTag(alias) {
-    if (!selectedAliases.includes(alias)) {
-      selectedAliases.push(alias);
-      renderHashtagInput();
-      updateHiddenAliases();
-    }
-  }
-
-  function updateHiddenAliases() {
-    collectionAliasesHidden.value = selectedAliases.join(",");
-  }
-
-  async function saveCollection(e) {
-    e.preventDefault();
-    const name = collectionNameInput.value.trim();
-    if (!name) {
-      showNotification("Collection name required");
-      return;
-    }
-    if (!selectedAliases.length) {
-      showNotification("Add at least one alias to the collection");
-      return;
-    }
-
-    const commands = selectedAliases.join(",");
-    if (await save(updateMap("collections", (items) => items.set(name, commands)),
-      showNotification, `Collection '${name}' saved!`)) {
-      collectionNameInput.value = "";
-      selectedAliases = [];
-      renderHashtagInput();
-      updateHiddenAliases();
-    }
-  }
-
   function displayCollections() {
     collectionsList.innerHTML = "";
     const entries = Object.entries(currentCollections);
@@ -380,9 +310,7 @@ async function resetAllData() {
 
   if (userInput === confirmText) {
     if (await save(withStorageLock(() => browser.storage.sync.clear()), showNotification, "All data has been reset!")) {
-      selectedAliases = [];
-      renderHashtagInput();
-      updateHiddenAliases();
+      collectionEditor.clear();
     }
   }
 }

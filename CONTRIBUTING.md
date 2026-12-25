@@ -56,6 +56,9 @@ Try it: type `go` then a space in the address bar, then an alias.
 | `manifest.json` | Extension settings, permissions, omnibox keyword `go` |
 | `scripts/background.js` | Service worker: omnibox suggestions and navigation |
 | `scripts/utility.js` | Shared logic: storage cache, alias handling, URL building |
+| `scripts/storage.js` | Serialized storage helpers for popup, options, and background |
+| `scripts/editor.js` | Shared row rendering, edit queue, and storage watcher |
+| `scripts/collectionEditor.js` | The "new collection" form (popup and options page) |
 | `scripts/builtIns.js` | Built-in site search templates and default aliases |
 | `scripts/popup.js`, `views/popup.html` | The toolbar popup |
 | `scripts/options.js`, `views/options.html` | The full options page |

@@ -47,14 +47,14 @@ export async function save(operation, notify, message) {
   }
 }
 
-export function bindAliasEdits(list, notify) {
+export function bindAliasEdits(list, notify, onEdit) {
   bindEdits(list, "alias", notify, (alias, value, rename) => {
     if (rename) return renameAlias(alias, value);
     return updateMap("aliases", (aliases) => {
       if (!aliases.has(alias)) throw new Error("Alias no longer exists.");
       aliases.set(alias, value);
     });
-  });
+  }, onEdit);
 }
 
 const pendingByRow = new WeakMap();
@@ -73,7 +73,7 @@ export async function waitForRow(element, type) {
 
 // Edits in a row can continue while a redraw is deferred. Resolve its name
 // after the previous save, so tabbing from a rename into the URL works.
-export function bindEdits(list, type, notify, write) {
+export function bindEdits(list, type, notify, write, onEdit) {
   const label = type === "alias" ? "Alias" : "Collection";
   for (const row of list.querySelectorAll("." + type + "-entry")) {
     let pending = Promise.resolve();
@@ -81,6 +81,11 @@ export function bindEdits(list, type, notify, write) {
     for (const field of row.querySelectorAll("[contenteditable]")) {
       let saved = field.textContent;
       const rename = field.classList.contains(type + "-name");
+      if (!rename && onEdit) {
+        field.addEventListener("input", () => {
+          onEdit(field.dataset[type], field.textContent.trim(), "input");
+        });
+      }
       field.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.isComposing) {
           event.preventDefault();
@@ -90,13 +95,17 @@ export function bindEdits(list, type, notify, write) {
       field.addEventListener("blur", () => {
         const value = field.textContent.trim();
         pending = pending.then(async () => {
-          if (value === saved) return;
+          if (value === saved) {
+            if (!rename) onEdit?.(field.dataset[type], value, "settled");
+            return;
+          }
           const name = field.dataset[type];
           const message = rename
             ? `${label} renamed from "${name}" to "${value}"!`
             : type === "alias" ? `Alias "${name}" updated!` : `Collection '${name}' updated!`;
           if (!value || !await save(write(name, value, rename), notify, message)) {
             if (field.textContent.trim() === value) field.textContent = saved;
+            if (!rename) onEdit?.(name, value, "settled");
             return;
           }
           saved = value;
@@ -104,6 +113,9 @@ export function bindEdits(list, type, notify, write) {
             for (const element of row.querySelectorAll("[data-" + type + "]")) {
               element.dataset[type] = value;
             }
+            onEdit?.(name, value, "renamed");
+          } else {
+            onEdit?.(name, value, "settled");
           }
         });
         pendingByRow.set(row, pending);

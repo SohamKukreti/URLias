@@ -83,9 +83,7 @@ export function validateBackup(data) {
   for (const key of ["aliases", "collections", "aliasUsage"]) {
     if (!Object.hasOwn(data, key)) continue;
     if (!isRecord(data[key]) || Object.entries(data[key]).some(([name, value]) =>
-      !name.trim() ||
-      ((key === "aliases" || key === "aliasUsage") && INVALID_ALIAS_NAME.test(name)) ||
-      (key === "aliasUsage"
+      !name.trim() || (key === "aliasUsage"
         ? !Number.isSafeInteger(value) || value < 0
         : typeof value !== "string" || !value.trim())
     )) throw new Error(`Invalid ${key} in backup.`);

@@ -113,10 +113,26 @@ it.each([
   expect(notify.mock.calls).toEqual([[`${label} renamed from "old" to "new"!`], [message]]);
 });
 
-it.each(["my gh", "a,b", ""])("rejects invalid alias name %j in add, rename, and backup", async (badName) => {
+it.each(["my gh", "a,b", ""])("rejects invalid alias name %j in add and rename", async (badName) => {
   await expect(addAlias(badName, "example.com")).rejects.toThrow("Alias name");
   await expect(renameAlias("gh", badName)).rejects.toThrow("Alias name");
-  await expect(mergeBackup({ aliases: { [badName]: "example.com" } })).rejects.toThrow("Invalid");
+  expect(sync.set).not.toHaveBeenCalled();
+});
+
+it("allows legacy alias names with spaces or commas in backups", async () => {
+  await mergeBackup({
+    aliases: { "my site": "https://example.com", "a,b": "https://example.org" },
+    aliasUsage: { "my site": 2 }
+  });
+  expect(state.aliases).toMatchObject({
+    "my site": "https://example.com",
+    "a,b": "https://example.org"
+  });
+  expect(state.aliasUsage).toMatchObject({ "my site": 2 });
+});
+
+it.each(["", "   "])("rejects blank alias name %j in backups", async (blankName) => {
+  await expect(mergeBackup({ aliases: { [blankName]: "example.com" } })).rejects.toThrow("Invalid");
   expect(sync.set).not.toHaveBeenCalled();
 });
 
