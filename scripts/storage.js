@@ -18,8 +18,17 @@ export async function updateMap(key, edit) {
   });
 }
 
+const INVALID_ALIAS_NAME = /[\s,]/;
+
+export function validateAliasName(name) {
+  if (!name || typeof name !== "string" || INVALID_ALIAS_NAME.test(name)) {
+    throw new Error("Alias name cannot be empty or contain spaces or commas.");
+  }
+}
+
 export function addAlias(alias, url) {
   return updateMap("aliases", (aliases) => {
+    validateAliasName(alias);
     if (aliases.has(alias)) throw new Error(`Alias "${alias}" already exists.`);
     aliases.set(alias, url);
   });
@@ -37,6 +46,7 @@ export function loadDefaultAliases() {
 
 export async function renameAlias(oldName, newName) {
   return withStorageLock(async () => {
+    validateAliasName(newName);
     const { aliases, collections, aliasUsage } = await browser.storage.sync.get(defaults);
     if (!Object.hasOwn(aliases, oldName)) throw new Error("Alias no longer exists.");
     if (Object.hasOwn(aliases, newName)) throw new Error(`Alias "${newName}" already exists.`);
@@ -73,7 +83,9 @@ export function validateBackup(data) {
   for (const key of ["aliases", "collections", "aliasUsage"]) {
     if (!Object.hasOwn(data, key)) continue;
     if (!isRecord(data[key]) || Object.entries(data[key]).some(([name, value]) =>
-      !name.trim() || (key === "aliasUsage"
+      !name.trim() ||
+      ((key === "aliases" || key === "aliasUsage") && INVALID_ALIAS_NAME.test(name)) ||
+      (key === "aliasUsage"
         ? !Number.isSafeInteger(value) || value < 0
         : typeof value !== "string" || !value.trim())
     )) throw new Error(`Invalid ${key} in backup.`);

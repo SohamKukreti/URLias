@@ -2,7 +2,7 @@ import { locks } from "node:worker_threads";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { defaultAliases } from "../scripts/builtIns.js";
 import { addAlias, loadDefaultAliases, mergeBackup, renameAlias } from "../scripts/storage.js";
-import { bindEdits, save } from "../scripts/editor.js";
+import { bindEdits, save, waitForRow } from "../scripts/editor.js";
 import { resolveAlias } from "../scripts/url.js";
 
 let state;
@@ -111,4 +111,46 @@ it.each([
   expect(write.mock.calls).toEqual([["old", "new", true], ["new", edited, false]]);
   const label = type === "alias" ? "Alias" : "Collection";
   expect(notify.mock.calls).toEqual([[`${label} renamed from "old" to "new"!`], [message]]);
+});
+
+it.each(["my gh", "a,b", ""])("rejects invalid alias name %j in add, rename, and backup", async (badName) => {
+  await expect(addAlias(badName, "example.com")).rejects.toThrow("Alias name");
+  await expect(renameAlias("gh", badName)).rejects.toThrow("Alias name");
+  await expect(mergeBackup({ aliases: { [badName]: "example.com" } })).rejects.toThrow("Invalid");
+  expect(sync.set).not.toHaveBeenCalled();
+});
+
+it("waitForRow returns the saved name after a queued rename finishes", async () => {
+  const name = Object.assign(new EventTarget(), {
+    textContent: "old",
+    dataset: { alias: "old" },
+    classList: { contains: (cls) => cls === "alias-name" }
+  });
+  const button = { dataset: { alias: "old" }, closest: () => row };
+  const row = { querySelectorAll: (sel) => (sel === "[contenteditable]" ? [name] : [name, button]) };
+  let finishRename;
+  const write = vi.fn(() => new Promise((resolve) => { finishRename = resolve; }));
+  bindEdits({ querySelectorAll: () => [row] }, "alias", vi.fn(), write);
+
+  name.textContent = "renamed";
+  name.dispatchEvent(new Event("blur"));
+  const waiting = waitForRow(button, "alias");
+  await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+  finishRename();
+  expect(await waiting).toBe("renamed");
+});
+
+it("reads usage counts only from own properties", async () => {
+  vi.stubGlobal("browser", { storage: { sync, onChanged: { addListener: vi.fn() } } });
+  const { getMostFrequentlyUsedAliases, getSortedAliases } = await import("../scripts/utility.js");
+  const aliases = { constructor: "example.com", gh: "github.com" };
+  const usage = { gh: 2 };
+  expect(getMostFrequentlyUsedAliases(aliases, usage)).toEqual([
+    { name: "gh", url: "github.com", usage: 2 },
+    { name: "constructor", url: "example.com", usage: 0 }
+  ]);
+  expect(getSortedAliases(aliases, usage)).toEqual([
+    { alias: "gh", url: "github.com", usage: 2 },
+    { alias: "constructor", url: "example.com", usage: 0 }
+  ]);
 });

@@ -1,5 +1,5 @@
 import { addAlias, loadDefaultAliases, updateMap } from "./storage.js";
-import { bindAliasEdits, createRow, save, watchStorage } from "./editor.js";
+import { bindAliasEdits, createRow, save, waitForRow, watchStorage } from "./editor.js";
 
 document.addEventListener("DOMContentLoaded", function () {
   const aliasForm = document.getElementById("alias-form");
@@ -59,8 +59,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function addEventListeners() {
     document.querySelectorAll(".delete-btn").forEach((button) => {
-      button.addEventListener("click", (e) => {
-        const alias = e.target.getAttribute("data-alias");
+      button.addEventListener("click", async (e) => {
+        const alias = await waitForRow(e.currentTarget, "alias");
         deleteAlias(alias);
       });
     });

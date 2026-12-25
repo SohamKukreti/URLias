@@ -1,5 +1,5 @@
 import { addAlias, loadDefaultAliases, updateMap, defaults, mergeBackup, validateBackup, withStorageLock } from "./storage.js";
-import { bindAliasEdits, bindEdits, createRow, save, watchStorage } from "./editor.js";
+import { bindAliasEdits, bindEdits, createRow, save, waitForRow, watchStorage } from "./editor.js";
 import { handleAlias, handleCollection } from "./utility.js";
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -76,7 +76,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     for (const [alias, url] of sortedAliases) {
-      const usage = currentUsage[alias] || 0;
+      const usage = Object.hasOwn(currentUsage, alias) ? currentUsage[alias] : 0;
       const div = createRow("alias", alias, url, usage);
       aliasList.appendChild(div);
     }
@@ -93,7 +93,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     switch (sortMode) {
       case "usage":
-        return entries.sort((a, b) => (currentUsage[b[0]] || 0) - (currentUsage[a[0]] || 0));
+        return entries.sort((a, b) =>
+          (Object.hasOwn(currentUsage, b[0]) ? currentUsage[b[0]] : 0) -
+          (Object.hasOwn(currentUsage, a[0]) ? currentUsage[a[0]] : 0)
+        );
       case "recent":
         // For now, just reverse alphabetical - could be enhanced with timestamps
         return entries.sort((a, b) => b[0].localeCompare(a[0]));
@@ -106,8 +109,8 @@ document.addEventListener("DOMContentLoaded", function () {
   function addAliasEventListeners() {
     // Delete buttons
     document.querySelectorAll(".delete-btn").forEach((button) => {
-      button.addEventListener("click", (e) => {
-        const alias = e.target.getAttribute("data-alias");
+      button.addEventListener("click", async (e) => {
+        const alias = await waitForRow(e.currentTarget, "alias");
         deleteAlias(alias);
       });
     });
@@ -313,7 +316,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function addCollectionEventListeners() {
     document.querySelectorAll(".delete-collection-btn").forEach((button) => {
       button.addEventListener("click", async (e) => {
-        const name = e.target.getAttribute("data-collection");
+        const name = await waitForRow(e.currentTarget, "collection");
         if (await showConfirm(`Delete collection '${name}'?`)) {
           await save(updateMap("collections", (items) => items.delete(name)),
             showNotification, `Collection '${name}' deleted!`);

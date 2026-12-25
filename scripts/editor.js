@@ -57,12 +57,27 @@ export function bindAliasEdits(list, notify) {
   });
 }
 
+const pendingByRow = new WeakMap();
+
+export async function waitForRow(element, type) {
+  const row = element.closest("." + type + "-entry");
+  if (row) {
+    let pending;
+    while (pending !== pendingByRow.get(row)) {
+      pending = pendingByRow.get(row);
+      await pending;
+    }
+  }
+  return element.dataset[type];
+}
+
 // Edits in a row can continue while a redraw is deferred. Resolve its name
 // after the previous save, so tabbing from a rename into the URL works.
 export function bindEdits(list, type, notify, write) {
   const label = type === "alias" ? "Alias" : "Collection";
   for (const row of list.querySelectorAll("." + type + "-entry")) {
     let pending = Promise.resolve();
+    pendingByRow.set(row, pending);
     for (const field of row.querySelectorAll("[contenteditable]")) {
       let saved = field.textContent;
       const rename = field.classList.contains(type + "-name");
@@ -91,6 +106,7 @@ export function bindEdits(list, type, notify, write) {
             }
           }
         });
+        pendingByRow.set(row, pending);
       });
     }
   }
