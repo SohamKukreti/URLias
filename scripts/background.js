@@ -1,189 +1,156 @@
+import { getMostFrequentlyUsedAliases, getSortedAliases, handleAlias, handleCollection, loadStorageData } from "./utility.js";
+import { withStorageLock } from "./storage.js";
+
+  // Debounce function for omnibox suggestions
+  let suggestionTimeout = null;
+  const SUGGESTION_DELAY = 150; // milliseconds
+
+/* ---------- entry point for the extension ---------- */
+
+// Handle omnibox suggestions
+
 browser.omnibox.setDefaultSuggestion({ description: "Navigate to a site using an alias." });
-import { BUILTIN_SEARCH_TPL } from "./builtIns.js";
 
-async function handleAlias(parts, disposition, aliases, searchTrigger){
-  // console.log("handleAlias triggered for alias:", parts[0], "with query:", parts.slice(1).join(" "));
-  if(!searchTrigger) {
-    searchTrigger = "search";
+browser.omnibox.onInputChanged.addListener((text, suggest) => {
+  // Clear previous timeout
+  if (suggestionTimeout) {
+    clearTimeout(suggestionTimeout);
   }
-
-  const aliasKey = parts[0];
-  let extraQuery = "";
-  let targetUrl = null;
-  // console.log(parts)
-  if (parts.length > 1 && parts[1] === searchTrigger) {
-    // console.log("Search triggered for alias:", aliasKey, "with query:", parts.slice(2).join(" "));
-    targetUrl = buildSearchUrl(aliases[aliasKey], parts.slice(2).join(" "));
-    // console.log("Built search URL:", targetUrl);
-  } 
-  else {
-    for (let i = 1; i < parts.length; i++) {
-      const part = encodeURIComponent(parts[i]);
-      extraQuery += part + "/";
-    }
-    // console.log("aliasKey: ", aliasKey)
-    // console.log(parts)
-    // console.log(extraQuery)
-    targetUrl = aliases[aliasKey]
-    
-    // let targetUrl = aliases[input.trim()]; // Use trimmed input
-
-    if (targetUrl) {
-        if (extraQuery) {
-          targetUrl = targetUrl.replace(/\/+$/, "");
-          targetUrl += "/" + extraQuery;
+  
+  // Debounce suggestions to reduce processing
+  suggestionTimeout = setTimeout(async () => {
+    try {
+      const { aliases, collections, aliasUsage } = await loadStorageData();
+      
+      const suggestions = [];
+      const searchTerm = text.toLowerCase().trim();
+      
+      if (searchTerm === "") {
+        // When user types "go" (empty search term), show most frequently used aliases first
+        const mostUsedAliases = getMostFrequentlyUsedAliases(aliases, aliasUsage, 5);
+        
+        // Add most frequently used aliases first
+        for (const aliasData of mostUsedAliases) {
+          suggestions.push({
+            content: `${aliasData.name}`,
+            description: `${aliasData.name} → ${aliasData.url} (used ${aliasData.usage} times)`
+          });
         }
-      // Alias found, normalize the stored URL
-      targetUrl = normalizeUrl(targetUrl);
+        
+        // Add remaining aliases
+        for (const [alias, url] of Object.entries(aliases)) {
+          if (!mostUsedAliases.find(a => a.name === alias)) {
+            suggestions.push({
+              content: `${alias}`,
+              description: `${alias} → ${url}`
+            });
+          }
+        }
+        
+        // Add collections
+        for (const [collectionName, aliasesStr] of Object.entries(collections)) {
+          const aliasList = aliasesStr.split(',').slice(0, 3).join(', ');
+          const moreText = aliasesStr.split(',').length > 3 ? '...' : '';
+          suggestions.push({
+            content: `${collectionName}`,
+            description: `Collection: ${collectionName} (${aliasList}${moreText})`
+          });
+        }
+      } else {
+        // When user types something, show matching aliases and collections
+        // Use pre-computed sorted aliases for better performance
+        const sortedAliases = getSortedAliases(aliases, aliasUsage);
+        
+        for (const { alias, url, usage: usageCount } of sortedAliases) {
+          if (alias.toLowerCase().includes(searchTerm)) {
+            const description = usageCount > 0 
+              ? `${alias} → ${url} (used ${usageCount} times)`
+              : `${alias} → ${url}`;
+            
+            suggestions.push({
+              content: `${alias}`,
+              description: description
+            });
+          }
+        }
+        
+        for (const [collectionName, aliasesStr] of Object.entries(collections)) {
+          if (collectionName.toLowerCase().includes(searchTerm)) {
+            const aliasList = aliasesStr.split(',').slice(0, 3).join(', ');
+            const moreText = aliasesStr.split(',').length > 3 ? '...' : '';
+            suggestions.push({
+              content: `${collectionName}`,
+              description: `Collection: ${collectionName} (${aliasList}${moreText})`
+            });
+          }
+        }
+      }
+      
+      // Limit suggestions to 10 items
+      suggest(suggestions.slice(0, 10));
+    } catch (error) {
+      console.error("Error generating suggestions:", error);
+      suggest([]);
     }
+  }, SUGGESTION_DELAY);
+});
 
-    // If no alias matched OR normalization failed, perform a default search
-    if (!targetUrl) {
-      targetUrl = `https://www.google.com/search?q=${encodeURIComponent(aliasKey)}`;
-    }
-  }
-
-  // Open the URL based on disposition
+browser.omnibox.onInputEntered.addListener(async (text, disposition) => {
   try {
-    switch (disposition) {
-      case "currentTab":
-        // Get the current active tab in the current window
-        let [currentTab] = await browser.tabs.query({ active: true, currentWindow: true });
-        if (currentTab?.id) {
-            await browser.tabs.update(currentTab.id, { url: targetUrl });
-        } else {
-            // Fallback if no active tab found (edge case)
-            await browser.tabs.create({ url: targetUrl });
-        }
-        break;
-      case "newForegroundTab":
-        await browser.tabs.create({ url: targetUrl, active: true });
-        break;
-      case "newBackgroundTab":
-        await browser.tabs.create({ url: targetUrl, active: false });
-        break;
-      default:
-        // Fallback for unexpected disposition values
-        await browser.tabs.create({ url: targetUrl });
-        break;
+    const { aliases, searchTrigger, collections } = await loadStorageData();
+    const aliasKey = text.trim().split(/\s+/)[0];
+    const { id: windowId } = await browser.windows.getCurrent();
+
+    if (!Object.hasOwn(aliases, aliasKey) && Object.hasOwn(collections, aliasKey)) {
+      await handleCollection(collections[aliasKey], aliases, searchTrigger, windowId);
+    } else {
+      await handleAlias(text, aliases, searchTrigger, disposition, windowId);
     }
   } catch (error) {
-      console.error(`Error handling omnibox input "${input}" with URL "${targetUrl}":`, error);
-      // Optionally provide user feedback here if possible/needed
+    console.error("Error handling omnibox input:", error);
   }
-}
+});
 
-/* ---------- url helpers ---------- */
-
-function normalizeUrl(url) {
-  if (!url) return null; // Handle potentially empty URLs
+// Command shortcuts for quick access to most-used aliases.
+const commandMap = { "quick-alias-1": 0, "quick-alias-2": 1, "quick-alias-3": 2 };
+browser.commands.onCommand.addListener(async (command) => {
+  if (!Object.hasOwn(commandMap, command)) return;
+  const index = commandMap[command];
   try {
-    // Check if it already has a protocol
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      // Try adding https:// first
-      new URL(`https://${url}`);
-      return `https://${url}`;
+    const { aliases, aliasUsage, searchTrigger } = await loadStorageData();
+    const target = getMostFrequentlyUsedAliases(aliases, aliasUsage, 3)[index];
+    if (!target) return;
+    await handleAlias(target.name, aliases, searchTrigger, "currentTab");
+  } catch (error) {
+    console.error("Error handling shortcut command:", error);
+  }
+});
+
+// Save unsaved popup URL edits when the popup closes before its blur save finishes.
+browser.runtime.onConnect.addListener((port) => {
+  if (port.name !== "popup-url-edits") return;
+  let pending = {};
+  port.onMessage.addListener((edits) => {
+    pending = edits && typeof edits === "object" ? edits : {};
+  });
+  port.onDisconnect.addListener(async () => {
+    const edits = Object.entries(pending);
+    if (!edits.length) return;
+    try {
+      await withStorageLock(async () => {
+        const { aliases = {} } = await browser.storage.sync.get({ aliases: {} });
+        let changed = false;
+        for (const [alias, url] of edits) {
+          // Skip aliases deleted or renamed in the meantime.
+          if (typeof url === "string" && url && Object.hasOwn(aliases, alias) && aliases[alias] !== url) {
+            aliases[alias] = url;
+            changed = true;
+          }
+        }
+        if (changed) await browser.storage.sync.set({ aliases });
+      });
+    } catch (error) {
+      console.error("Error saving pending popup URL edits:", error);
     }
-    // If it already has a protocol or adding https failed but http might work (less common)
-    new URL(url);
-    return url;
-  } catch (e) {
-     console.warn(`Could not normalize URL "${url}". Falling back to search.`);
-     // If normalization fails completely, return null to indicate failure
-     return null;
-  }
-}
-
-async function handleCollection(collection, aliases){
-  const websites = collection.split(",");
-  // console.log("websites: ", websites)
-  // open each website in a new tab
-  for (const website of websites){
-    const parts = website.split(" ");
-    await handleAlias(parts, "newBackgroundTab", aliases);
-  }
-}
-
-/* ---------- search helpers ---------- */
-
-function hostnameChain(host) {
-  // console.log(host)
-  const chain = [];
-  let h = host;
-  // console.log(h)
-  while (h) {
-    chain.push(h);
-    const dot = h.indexOf(".");
-    if (dot === -1) break;
-    h = h.slice(dot + 1);            // peel one sub-domain level
-  }
-  return chain;
-}
-
-function templateFor(url) {
-  // console.log("url in templateFor: ", url)
-  url = normalizeUrl(url)
-  let host;
-  try {
-    host = new URL(url).hostname.replace(/^www\./, "");
-    // console.log("host in templateFor: ", host)
-  } catch (error){
-    // console.log("error in templateFor: ", error)
-    return null;
-  }
-  // console.log(host)
-  for (const h of hostnameChain(host)) {
-    if (BUILTIN_SEARCH_TPL[h]) return BUILTIN_SEARCH_TPL[h];
-  }
-  return null;
-}
-
-function buildSearchUrl(homeUrl, query) {
-  if (!query) return normalizeUrl(homeUrl);          // just open alias
-  // console.log("homeUrl: ", homeUrl)
-  const tpl =
-    templateFor(homeUrl) ||
-    `https://www.google.com/search?q=site:${encodeURIComponent(
-      new URL(homeUrl).hostname
-    )}+%s`;
-  // console.log(tpl)
-  return tpl.replace("%s", encodeURIComponent(query.trim()));
-}
-
-
-/* ---------- main omnibox handler ---------- */
-
-// Cache storage data
-let cachedAliases = null;
-let cachedCollections = null;
-let cachedSearchTrigger = null;
-
-async function getCachedData() {
-  if (!cachedAliases || !cachedCollections || !cachedSearchTrigger) {
-    const data = await browser.storage.sync.get(["aliases", "collections", "searchTrigger"]);
-    cachedAliases = data.aliases || {};
-    cachedCollections = data.collections || {};
-    cachedSearchTrigger = data.searchTrigger || "search";
-  }
-  return { aliases: cachedAliases, collections: cachedCollections, searchTrigger: cachedSearchTrigger };
-}
-
-browser.omnibox.onInputEntered.addListener(async (input, disposition) => {
-  if (!input) return;
-  
-  const { aliases, collections, searchTrigger } = await getCachedData();
-  if(!searchTrigger){
-    searchTrigger = "search";
-  }
-  const parts = input.trim().split(/\s+/);
-  const aliasKey = parts[0];
-  // first check if it is a normal alias and then check if it is a collection
-  if(aliases[aliasKey]){
-    await handleAlias(parts, disposition, aliases, searchTrigger);
-  } else if (collections[aliasKey]) {
-    await handleCollection(collections[aliasKey], aliases);
-  } else {
-    // if it is not a normal alias or a collection, then it is a search
-    await handleAlias(parts, disposition, aliases, searchTrigger);
-  }
+  });
 });

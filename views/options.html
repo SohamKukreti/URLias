@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>URLias Options</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" type="text/css" href="../assets/optionsStyles.css">
+  <link rel="stylesheet" href="/assets/feedback.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>URLias Settings</h1>
+      <p class="subtitle">Configure your URL aliases and extension preferences</p>
+    </header>
+
+    <main>
+      <!-- Alias Management Section -->
+      <section class="section">
+        <h2>Alias Management</h2>
+        
+        <div class="form-group">
+          <h3>Add New Alias</h3>
+          <form id="alias-form">
+            <div class="input-row">
+              <input id="alias" placeholder="Alias (e.g. yt)" required />
+              <input id="url" placeholder="URL (e.g. https://youtube.com)" required />
+              <button type="submit">Add Alias</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="form-group">
+          <div class="button-row">
+            <button id="load-defaults-btn">Load Default Aliases</button>
+            <button id="export-btn">Export Aliases</button>
+            <button id="import-btn">Import Aliases</button>
+            <input type="file" id="import-file" accept=".json" style="display: none;">
+          </div>
+        </div>
+
+        <div class="alias-management">
+          <div class="search-row">
+            <input type="text" id="search-aliases" placeholder="Search aliases or URLs..." />
+            <select id="sort-aliases">
+              <option value="alphabetical">Sort: A-Z</option>
+              <option value="usage">Sort: Most Used</option>
+              <option value="recent">Sort: Recently Added</option>
+            </select>
+          </div>
+          <div class="alias-hint">Click on an alias to edit it</div>
+          <div id="alias-list" class="alias-list">Loading...</div>
+        </div>
+      </section>
+
+      <!-- Collections Section -->
+      <section class="section">
+        <h2>Collections</h2>
+        <div class="form-group">
+          <form id="collection-form">
+            <div class="input-row">
+              <input id="collection-name" placeholder="Collection name (e.g. work)" required />
+              <div id="collection-aliases-input" class="hashtag-input" tabindex="0"></div>
+              <input type="hidden" id="collection-aliases" name="collection-aliases" />
+              <button type="submit">Save Collection</button>
+            </div>
+          </form>
+        </div>
+        <div id="collections-list" class="collections-list">Loading...</div>
+      </section>
+
+      <!-- Extension Settings -->
+      <section class="section">
+        <h2>Extension Settings</h2>
+        
+        <div class="form-group">
+          <label for="search-trigger">Search Trigger Word:</label>
+          <div class="input-row">
+            <input id="search-trigger" placeholder="e.g. search, find, lookup" />
+            <button id="save-search-trigger">Save</button>
+          </div>
+          <p class="help-text">Use this word after an alias to search within that site (e.g., "yt search cats")</p>
+        </div>
+      </section>
+
+      <!-- Statistics Section -->
+      <section class="section">
+        <h2>Usage Statistics</h2>
+        <div id="stats-container">
+          <div class="stat-item">
+            <span class="stat-label">Total Aliases:</span>
+            <span id="total-aliases" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Total Collections:</span>
+            <span id="total-collections" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Most Used Alias:</span>
+            <span id="most-used-alias" class="stat-value">None</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <button id="reset-usage-btn" class="danger-btn">Reset Usage Statistics</button>
+          <button id="reset-all-btn" class="danger-btn">Reset All Data</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>URLias Extension v1.5 - Terminal-style URL shortcuts</p>
+    </footer>
+  </div>
+
+  <template id="alias-template">
+    <div class="alias-entry">
+        <div class="alias-info">
+          <div class="alias-name" contenteditable="true" data-alias=""></div>
+          <div class="alias-url" contenteditable="true" data-alias=""></div>
+          <div class="alias-usage"></div>
+        </div>
+        <div class="alias-actions">
+          <button data-alias="" class="test-btn">Test</button>
+          <button data-alias="" class="delete-btn danger-btn">Delete</button>
+        </div>
+    </div>
+  </template>
+
+  <template id="collection-template">
+    <div class="collection-entry">
+        <div class="collection-info">
+          <div class="collection-name editable" contenteditable="true" data-collection="" title="Click to edit collection name"></div>
+          <div class="collection-aliases editable" contenteditable="true" data-collection="" title="Click to edit collection aliases"></div>
+        </div>
+        <div class="collection-actions">
+          <button data-collection="" class="test-collection-btn">Test</button>
+          <button data-collection="" class="delete-collection-btn danger-btn">Delete</button>
+        </div>
+    </div>
+  </template>
+
+  <script type="module" src="../scripts/options.js"></script>
+</body>
+</html>
