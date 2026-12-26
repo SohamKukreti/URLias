@@ -8,6 +8,8 @@ import {getMostFrequentlyUsedAliases, getSortedAliases, handleAlias, handleColle
 
 // Handle omnibox suggestions
 
+chrome.omnibox.setDefaultSuggestion({ description: "Navigate to a site using an alias." });
+
 chrome.omnibox.onInputChanged.addListener((text, suggest) => {
   // Clear previous timeout
   if (suggestionTimeout) {
@@ -92,7 +94,7 @@ chrome.omnibox.onInputChanged.addListener((text, suggest) => {
   }, SUGGESTION_DELAY);
 });
 
-chrome.omnibox.onInputEntered.addListener(async (text) => {
+chrome.omnibox.onInputEntered.addListener(async (text, disposition) => {
   try {
     const { aliases, searchTrigger, collections } = await loadStorageData();
     
@@ -102,11 +104,11 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
       const aliasKey = parts[0];
       
       if (aliases[aliasKey]) {
-        handleAlias(text, aliases, searchTrigger, true, windowId);
+        handleAlias(text, aliases, searchTrigger, disposition, windowId);
       } else if (collections[aliasKey]) {
         handleCollection(collections[aliasKey], aliases, searchTrigger, windowId);
       } else {
-        handleAlias(text, aliases, searchTrigger, true, windowId);
+        handleAlias(text, aliases, searchTrigger, disposition, windowId);
       }
     });
   } catch (error) {
@@ -124,7 +126,7 @@ chrome.commands.onCommand.addListener(async(command) => {
     const {aliases, aliasUsage, searchTrigger} = await loadStorageData();
     const target = getMostFrequentlyUsedAliases(aliases, aliasUsage,3)[index];
     if(!target) return;
-    handleAlias(target.name, aliases, searchTrigger, true);
+    handleAlias(target.name, aliases, searchTrigger, "currentTab");
   }catch (error) {
     console.error("Error handling shortcut command:", error);
   }

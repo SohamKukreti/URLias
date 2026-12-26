@@ -38,23 +38,36 @@ git remote add upstream https://github.com/SohamKukreti/URLias.git
 git checkout -b fix/42-short-name
 ```
 
-Load the extension in Chrome (or Edge, Brave):
+Load the extension in Chrome (or Edge, Brave), version 121 or newer:
 
 1. Open `chrome://extensions/`.
 2. Turn on **Developer mode** (top right).
 3. Click **Load unpacked** and pick the `URLias` folder.
 4. After you change a file, click the reload icon on the URLias card.
 
+Load it in Firefox 121 or newer:
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on** and pick `manifest.json` in the `URLias` folder.
+3. After you change a file, click **Reload** on the URLias card.
+4. Firefox removes temporary add-ons when it closes. Load it again after a restart.
+
 Try it: type `go` then a space in the address bar, then an alias.
 
-> The `main` branch is for Chromium browsers. Firefox lives on the `firefox` branch for now.
+### One codebase for both browsers
+
+The same files run in Chrome and Firefox, so try your change in both.
+
+- `manifest.json` names the background script twice. Chrome runs `service_worker` and ignores `scripts`. Firefox does the opposite. Chrome shows a warning about `background.scripts` for this. It is harmless.
+- Write `chrome.*`, not `browser.*`. Firefox knows both names, but Chrome only knows `browser` since version 148.
+- Keep the Firefox add-on id in `manifest.json`. Firefox stores the aliases under that id.
 
 ### Where things are
 
 | File | What it does |
 |---|---|
 | `manifest.json` | Extension settings, permissions, omnibox keyword `go` |
-| `scripts/background.js` | Service worker: omnibox suggestions and navigation |
+| `scripts/background.js` | Background script: omnibox suggestions, navigation and shortcuts |
 | `scripts/utility.js` | Shared logic: storage cache, alias handling, URL building |
 | `scripts/storage.js` | Saves, renames and deletes aliases and collections (popup and options page) |
 | `scripts/collectionEditor.js` | The "new collection" form (popup and options page) |
@@ -67,11 +80,11 @@ Try it: type `go` then a space in the address bar, then an alias.
 
 - **Popup:** right-click the popup, then **Inspect**.
 - **Options page:** open it, then press F12.
-- **Service worker:** on `chrome://extensions/`, click **service worker** on the URLias card.
+- **Background script:** in Chrome, click **service worker** on the URLias card at `chrome://extensions/`. In Firefox, click **Inspect** on the URLias card at `about:debugging#/runtime/this-firefox`.
 
 ## Tests
 
-To run the URL tests, use Node.js 24 and npm from the repository root.
+To run the tests, use Node.js 24 and npm from the repository root.
 No browser or extension setup is needed.
 
 ```bash
