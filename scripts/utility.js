@@ -111,13 +111,14 @@ export async function incrementAliasUsage(aliasName) {
     return sortedAliasesCache;
   }
   
-  export async function handleAlias(text, aliases, searchTrigger, keepCurrentTab = true, windowId = null) {
+  // disposition is "currentTab", "newForegroundTab" or "newBackgroundTab", as in the omnibox API
+  export async function handleAlias(text, aliases, searchTrigger, disposition = "currentTab", windowId = null) {
     const { aliasKey, url } = resolveAlias(text, aliases, searchTrigger);
     if (aliasKey) {
       incrementAliasUsage(aliasKey);
     }
 
-    if (keepCurrentTab) {
+    if (disposition === "currentTab") {
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         const currentTab = tabs[0];
         if (currentTab && currentTab.id) {
@@ -127,8 +128,8 @@ export async function incrementAliasUsage(aliasName) {
         }
       });
     } else {
-      // Always open a new background tab in the correct window
-      const createProps = { url, active: false };
+      // Open a new tab in the correct window
+      const createProps = { url, active: disposition === "newForegroundTab" };
       if (windowId !== null) createProps.windowId = windowId;
       chrome.tabs.create(createProps);
     }
@@ -138,6 +139,6 @@ export async function incrementAliasUsage(aliasName) {
     const websites = collection.split(",");
     // open each website in a new tab
     for (const website of websites){
-      await handleAlias(website, aliases, searchTrigger, false, windowId);
+      await handleAlias(website, aliases, searchTrigger, "newBackgroundTab", windowId);
     }
   }

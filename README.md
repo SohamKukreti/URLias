@@ -4,7 +4,7 @@
 
 URLias is a browser extension that lets you quickly navigate to your favorite websites using simple aliases. By typing a predefined alias (like `gh`) in your browser's address bar, you can instantly jump to the corresponding URL (e.g., `https://github.com`). It even supports wildcard matching, so if you type an alias followed by extra text (for example, `gh user`), URLias will automatically append the extra text as a new path segment (resulting in `https://github.com/user`).
 
-Currently Supports firefox and chromium based browsers (checkout firefox branch for firefox version).
+URLias works in Firefox and in Chromium based browsers such as Chrome, Edge and Brave. It needs version 121 or newer of Firefox or Chromium.
 
 ## Screenshots
 
@@ -46,17 +46,15 @@ Type `go`, a space, then an alias in the address bar. Here `gh` opens GitHub:
 
 2. **Load the Extension in Your Browser:**
 
-   - **Chrome:**  
-     - Open Chrome and navigate to `chrome://extensions/`.
-     - Enable "Developer mode" by toggling the switch in the upper right corner.
+   - **Chrome, Edge or Brave:**
+     - Navigate to `chrome://extensions/`.
+     - Enable "Developer mode".
      - Click "Load unpacked" and select the directory where you cloned/downloaded URLias.
-   
-   - **Firefox:**  
-     - Open Firefox and navigate to `about:debugging#/runtime/this-firefox`.
+
+   - **Firefox:**
+     - Navigate to `about:debugging#/runtime/this-firefox`.
      - Click "Load Temporary Add-on" and select the `manifest.json` file from the URLias directory.
-   
-   - **Other Browsers:**  
-     Follow your browser's instructions for loading unpacked or temporary extensions.
+     - Firefox removes temporary add-ons when it closes, so load URLias again after a restart. Your aliases are kept.
 
 3. **Set Up Your Aliases and Collections:**
 
@@ -93,8 +91,8 @@ Type `go`, a space, then an alias in the address bar. Here `gh` opens GitHub:
 
 ### Using Shortcuts
 
-- Use `Ctrl+shift+1/2/3` on Windows or `MacCtrl+shift+1/2/3` on Mac to quickly access your top 3 aliases.
-- The shortcuts can be changed at `chrome://extensions/shortcuts` for chrome or your browser's extension settings.
+- Use `Ctrl+Shift+1/2/3` on Windows and Linux or `Control+Shift+1/2/3` (not Cmd) on Mac to quickly access your top 3 aliases.
+- To change the shortcuts, open `chrome://extensions/shortcuts` in Chrome. In Firefox, open `about:addons`, click the gear icon and choose "Manage Extension Shortcuts".
 - In case the shortcuts overlap with any of the pre-installed extension shortcuts/browser shortcuts, it is recommended to change them as described earlier.
 - **Note:** The suggested keybinds are applied only to fresh installs. Users who already have URLias may have to use the extension settings of their browser to manually set them.
 

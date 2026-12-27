@@ -141,7 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".test-btn").forEach((button) => {
       button.addEventListener("click", (e) => {
         const alias = e.target.getAttribute("data-alias");
-        handleAlias(alias, currentAliases, "search", false, null);
+        handleAlias(alias, currentAliases, "search", "newBackgroundTab", null);
       });
     });
 
@@ -409,7 +409,7 @@ document.querySelectorAll(".test-collection-btn").forEach((button) => {
       const websites = collection.split(",");
       // open each website in a new tab
       for (const website of websites) {
-        await handleAlias(website.trim(), currentAliases, "search", false, null);
+        await handleAlias(website.trim(), currentAliases, "search", "newBackgroundTab", null);
       }
       showNotification(`Opened collection '${name}'`);
     } catch (error) {
