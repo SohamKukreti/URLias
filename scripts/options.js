@@ -85,7 +85,10 @@ document.addEventListener("DOMContentLoaded", function () {
     aliasList.innerHTML = "";
 
     if (Object.keys(currentAliases).length === 0) {
-      aliasList.innerHTML = '<div class="empty-state">No aliases found. Add some aliases to get started!</div>';
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = searchInput.value.trim() ? "No matching aliases." : "No aliases yet.";
+      aliasList.appendChild(empty);
       return;
     }
 

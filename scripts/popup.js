@@ -46,7 +46,10 @@ document.addEventListener("DOMContentLoaded", function () {
     aliasList.innerHTML = "";
 
     if (Object.keys(aliases).length === 0) {
-      aliasList.textContent = "No aliases found.";
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = searchInput.value.trim() ? "No matching aliases." : "No aliases yet.";
+      aliasList.appendChild(empty);
       return;
     }
 
@@ -54,7 +57,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const div = document.createElement("div");
       div.className = "alias-entry";
       div.innerHTML = `
-        <div class="alias-name" contenteditable="true" data-alias="${alias}">${alias}</div>:
+        <div class="alias-name" contenteditable="true" data-alias="${alias}">${alias}</div>
         <div class="alias-url" contenteditable="true" data-alias="${alias}">${url}</div>
         <div class="alias-actions">
           <button data-alias="${alias}" class="delete-btn">Delete</button>
@@ -176,7 +179,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const collectionEditor = createCollectionEditor({
     getAliases: () => currentAliases,
     notify: showNotification,
-    addPlaceholder: "Click to add alias...",
+    addPlaceholder: "Alias + Enter",
     highlightSaved: true,
     onSaved: (name) => {
       showNotification(`Collection '${name}' saved!`);
@@ -195,7 +198,7 @@ document.addEventListener("DOMContentLoaded", function () {
     collectionsList.innerHTML = "";
     const entries = Object.entries(collections);
     if (!entries.length) {
-      collectionsList.innerHTML = "<div>No collections yet.</div>";
+      collectionsList.innerHTML = '<div class="empty-state">No collections yet.</div>';
       return;
     }
     for (const [name, aliasesStr] of entries) {

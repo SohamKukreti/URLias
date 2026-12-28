@@ -1,55 +1,55 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>URLias Options</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/terminal.css">
   <link rel="stylesheet" type="text/css" href="../assets/optionsStyles.css">
   <link rel="stylesheet" href="/assets/feedback.css">
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>URLias Settings</h1>
-      <p class="subtitle">Configure your URL aliases and extension preferences</p>
+      <h1>URLias</h1>
+      <span class="location">~/settings</span>
     </header>
 
     <main>
-      <!-- Alias Management Section -->
+      <!-- Aliases Section -->
       <section class="section">
-        <h2>Alias Management</h2>
+        <h2>Aliases</h2>
         
         <div class="form-group">
-          <h3>Add New Alias</h3>
           <form id="alias-form">
             <div class="input-row">
-              <input id="alias" placeholder="Alias (e.g. yt)" required />
-              <input id="url" placeholder="URL (e.g. https://youtube.com)" required />
-              <button type="submit">Add Alias</button>
+              <input id="alias" aria-label="Alias" placeholder="Alias, e.g. yt" required />
+              <input id="url" aria-label="Destination URL" placeholder="https://youtube.com" required />
+              <button type="submit">Add alias</button>
             </div>
           </form>
         </div>
 
         <div class="form-group">
           <div class="button-row">
-            <button id="load-defaults-btn">Load Default Aliases</button>
-            <button id="export-btn">Export Aliases</button>
-            <button id="import-btn">Import Aliases</button>
+            <button id="load-defaults-btn">Load defaults</button>
+            <button id="export-btn">Export</button>
+            <button id="import-btn">Import</button>
             <input type="file" id="import-file" accept=".json" style="display: none;">
           </div>
         </div>
 
         <div class="alias-management">
           <div class="search-row">
-            <input type="text" id="search-aliases" placeholder="Search aliases or URLs..." />
-            <select id="sort-aliases">
+            <input type="text" id="search-aliases" aria-label="Search aliases or URLs" placeholder="Search aliases or URLs..." />
+            <select id="sort-aliases" aria-label="Sort aliases">
               <option value="alphabetical">Sort: A-Z</option>
               <option value="usage">Sort: Most Used</option>
               <option value="recent">Sort: Recently Added</option>
             </select>
           </div>
-          <div class="alias-hint">Click on an alias to edit it</div>
+          <div class="alias-hint">Select a name or URL to edit it.</div>
           <div id="alias-list" class="alias-list">Loading...</div>
         </div>
       </section>
@@ -60,57 +60,53 @@
         <div class="form-group">
           <form id="collection-form">
             <div class="input-row">
-              <input id="collection-name" placeholder="Collection name (e.g. work)" required />
-              <div id="collection-aliases-input" class="hashtag-input" tabindex="0"></div>
+              <input id="collection-name" aria-label="Collection name" placeholder="Collection name" required />
+              <div id="collection-aliases-input" class="hashtag-input"></div>
               <input type="hidden" id="collection-aliases" name="collection-aliases" />
-              <button type="submit">Save Collection</button>
+              <button type="submit">Save collection</button>
             </div>
           </form>
         </div>
         <div id="collections-list" class="collections-list">Loading...</div>
       </section>
 
-      <!-- Extension Settings -->
+      <!-- Site search -->
       <section class="section">
-        <h2>Extension Settings</h2>
+        <h2>Site search</h2>
         
         <div class="form-group">
-          <label for="search-trigger">Search Trigger Word:</label>
+          <label for="search-trigger">Search trigger</label>
           <div class="input-row">
             <input id="search-trigger" placeholder="e.g. search, find, lookup" />
             <button id="save-search-trigger">Save</button>
           </div>
-          <p class="help-text">Use this word after an alias to search within that site (e.g., "yt search cats")</p>
+          <p class="help-text">Example: <code>go yt search cats</code></p>
         </div>
       </section>
 
       <!-- Statistics Section -->
       <section class="section">
-        <h2>Usage Statistics</h2>
+        <h2>Usage statistics</h2>
         <div id="stats-container">
           <div class="stat-item">
-            <span class="stat-label">Total Aliases:</span>
+            <span class="stat-label">Aliases</span>
             <span id="total-aliases" class="stat-value">0</span>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Total Collections:</span>
+            <span class="stat-label">Collections</span>
             <span id="total-collections" class="stat-value">0</span>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Most Used Alias:</span>
+            <span class="stat-label">Most used</span>
             <span id="most-used-alias" class="stat-value">None</span>
           </div>
         </div>
         <div class="form-group">
-          <button id="reset-usage-btn" class="danger-btn">Reset Usage Statistics</button>
-          <button id="reset-all-btn" class="danger-btn">Reset All Data</button>
+          <button id="reset-usage-btn" class="danger-btn">Reset usage</button>
+          <button id="reset-all-btn" class="danger-btn">Reset all data</button>
         </div>
       </section>
     </main>
-
-    <footer>
-      <p>URLias Extension v1.5 - Terminal-style URL shortcuts</p>
-    </footer>
   </div>
 
   <script type="module" src="../scripts/options.js"></script>
