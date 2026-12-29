@@ -1,5 +1,6 @@
 import { createCollectionEditor } from "./collectionEditor.js";
 import * as storage from "./storage.js";
+import * as usageHistory from "./usageHistory.js";
 import { handleAlias } from "./utility.js";
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -24,6 +25,10 @@ document.addEventListener("DOMContentLoaded", function () {
   const totalAliasesSpan = document.getElementById("total-aliases");
   const totalCollectionsSpan = document.getElementById("total-collections");
   const mostUsedAliasSpan = document.getElementById("most-used-alias");
+  const historyRangeSelect = document.getElementById("history-range");
+  const historyTotalSpan = document.getElementById("history-total");
+  const historyChart = document.getElementById("history-chart");
+  const topCollectionsList = document.getElementById("top-collections");
   const resetUsageBtn = document.getElementById("reset-usage-btn");
   const resetAllBtn = document.getElementById("reset-all-btn");
 
@@ -31,6 +36,7 @@ document.addEventListener("DOMContentLoaded", function () {
   let currentAliases = {};
   let currentCollections = {};
   let currentUsage = {};
+  let currentHistory = {};
 
   const collectionEditor = createCollectionEditor({
     getAliases: () => currentAliases,
@@ -57,6 +63,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   saveSearchTriggerBtn.addEventListener("click", saveSearchTrigger);
 
+  historyRangeSelect.addEventListener("change", displayUsageChart);
   resetUsageBtn.addEventListener("click", resetUsage);
   resetAllBtn.addEventListener("click", resetAllData);
 
@@ -70,6 +77,7 @@ document.addEventListener("DOMContentLoaded", function () {
       currentAliases = data.aliases || {};
       currentCollections = data.collections || {};
       currentUsage = data.aliasUsage || {};
+      currentHistory = await usageHistory.loadHistory();
 
       displayAliases();
       displayCollections();
@@ -100,6 +108,7 @@ document.addEventListener("DOMContentLoaded", function () {
           <div class="alias-name" contenteditable="true" data-alias="${alias}">${alias}</div>
           <div class="alias-url" contenteditable="true" data-alias="${alias}">${url}</div>
           <div class="alias-usage">Used ${usage} times</div>
+          <div class="alias-usage">Last used: ${describeLastUse(alias)}</div>
         </div>
         <div class="alias-actions">
           <button data-alias="${alias}" class="test-btn">Test</button>
@@ -110,6 +119,18 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     addAliasEventListeners();
+  }
+
+  function describeLastUse(alias) {
+    const day = usageHistory.lastUsed(currentHistory, alias);
+    if (day) return formatDay(day, { dateStyle: "medium" });
+    // Uses from before the history existed, or too long ago, have no date
+    return currentUsage[alias] ? "no date saved" : "never";
+  }
+
+  // The time makes the browser read the day as local time, not UTC
+  function formatDay(day, options) {
+    return new Date(`${day}T00:00`).toLocaleDateString(undefined, options);
   }
 
   function getSortedAliases() {
@@ -243,6 +264,7 @@ document.addEventListener("DOMContentLoaded", function () {
   async function renameAlias(oldAlias, newAlias) {
     const { aliases, aliasUsage } = await storage.renameAlias(oldAlias, newAlias);
     currentUsage = aliasUsage;
+    currentHistory = await usageHistory.loadHistory();
     showUpdatedAliases(aliases);
     showNotification(`Alias renamed from "${oldAlias}" to "${newAlias}"!`);
   }
@@ -255,11 +277,14 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  function exportData() {
+  async function exportData() {
+    currentHistory = await usageHistory.loadHistory();
+
     const exportData = {
       aliases: currentAliases,
       collections: currentCollections,
       aliasUsage: currentUsage,
+      usageHistory: currentHistory,
       exportDate: new Date().toISOString(),
       version: "1.5"
     };
@@ -302,6 +327,7 @@ document.addEventListener("DOMContentLoaded", function () {
           Object.assign(currentAliases, importData.aliases || {});
           Object.assign(currentCollections, importData.collections || {});
           Object.assign(currentUsage, importData.aliasUsage || {});
+          currentHistory = await usageHistory.importHistory(importData.usageHistory);
 
           chrome.storage.sync.set({
             aliases: currentAliases,
@@ -347,9 +373,10 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function renameCollection(oldName, newName) {
+  async function renameCollection(oldName, newName) {
     currentCollections[newName] = currentCollections[oldName];
     delete currentCollections[oldName];
+    currentHistory = await usageHistory.renameInHistory("collections", oldName, newName);
 
     chrome.storage.sync.set({ collections: currentCollections }, () => {
       displayCollections();
@@ -404,6 +431,7 @@ document.querySelectorAll(".test-collection-btn").forEach((button) => {
   button.addEventListener("click", async (e) => {
     const name = e.target.getAttribute("data-collection");
     const collection = currentCollections[name];
+    usageHistory.recordUse("collections", name);
 
     try {
       const websites = collection.split(",");
@@ -456,10 +484,55 @@ function updateStatistics() {
   mostUsedAliasSpan.textContent = mostUsed ?
     `${mostUsed[0]} (${mostUsed[1]} times)` :
     "None";
+
+  displayUsageChart();
+  displayTopCollections();
+}
+
+function displayUsageChart() {
+  const days = usageHistory.usesPerDay(currentHistory, Number(historyRangeSelect.value));
+  const highest = Math.max(1, ...days.map(({ count }) => count));
+  const total = days.reduce((sum, { count }) => sum + count, 0);
+  historyTotalSpan.textContent = `${total} ${total === 1 ? "use" : "uses"}`;
+
+  historyChart.classList.toggle("month", days.length > 7);
+  historyChart.replaceChildren(...days.map(({ day, count }, index) => {
+    const column = document.createElement("li");
+    column.title = `${formatDay(day, { dateStyle: "medium" })}: ${count}`;
+
+    const number = document.createElement("span");
+    number.textContent = count || "";
+
+    const bar = document.createElement("div");
+    bar.className = "history-bar";
+    bar.style.height = `${(count / highest) * 100}px`;
+
+    // 30 dates do not fit next to each other, so show one per week, ending today
+    const date = document.createElement("span");
+    date.className = "history-date";
+    if (days.length <= 7 || (days.length - 1 - index) % 7 === 0) {
+      date.textContent = formatDay(day, { day: "numeric", month: "short" });
+    }
+
+    column.append(number, bar, date);
+    return column;
+  }));
+  historyChart.scrollLeft = historyChart.scrollWidth; // show today first in a narrow window
+}
+
+function displayTopCollections() {
+  const top = usageHistory.mostUsedCollections(currentHistory, Object.keys(currentCollections));
+  topCollectionsList.replaceChildren(...top.map(({ name, count }) => {
+    const item = document.createElement("li");
+    item.textContent = `${name} (${count} ${count === 1 ? "time" : "times"})`;
+    return item;
+  }));
+  if (!top.length) topCollectionsList.textContent = "None";
 }
 
 async function resetUsage() {
   if (await showConfirm("Reset all usage statistics? This cannot be undone.")) {
+    currentHistory = await usageHistory.clearHistory();
     chrome.storage.sync.set({ aliasUsage: {} }, () => {
       currentUsage = {};
       displayAliases();
@@ -469,7 +542,7 @@ async function resetUsage() {
   }
 }
 
-function resetAllData() {
+async function resetAllData() {
   const confirmText = "DELETE ALL DATA";
   const userInput = prompt(
     `This will delete ALL aliases, collections, and settings!\n\n` +
@@ -477,6 +550,7 @@ function resetAllData() {
   );
 
   if (userInput === confirmText) {
+    currentHistory = await usageHistory.clearHistory();
     chrome.storage.sync.clear(() => {
       currentAliases = {};
       currentCollections = {};

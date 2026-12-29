@@ -6,9 +6,12 @@ const docs = "https://example.org";
 describe("background script", () => {
   let enter;
   let press;
+  let history;
 
   beforeEach(async () => {
     vi.resetModules();
+    history = {};
+    vi.stubGlobal("navigator", { locks: { request: async (_name, task) => task() } });
     const saved = {
       aliases: { gh, docs },
       collections: { work: "gh,docs" },
@@ -25,6 +28,7 @@ describe("background script", () => {
         onChanged: { addListener: vi.fn() },
         // Like in the browser: a callback if there is one, otherwise a promise
         sync: { get: (keys, done) => (done ? done(saved) : Promise.resolve(saved)), set: vi.fn() },
+        local: { get: async () => ({ usageHistory: history }), set: vi.fn(async () => {}) },
       },
       windows: { getCurrent: (done) => done({ id: 7 }) },
       tabs: { query: (_query, done) => done([{ id: 3 }]), update: vi.fn(), create: vi.fn() },
@@ -57,6 +61,19 @@ describe("background script", () => {
       [{ url: docs, active: false, windowId: 7 }],
     ]);
     expect(chrome.tabs.update).not.toHaveBeenCalled();
+  });
+
+  it("saves the day for a collection and each alias in it", async () => {
+    await enter("work", "currentTab");
+    await vi.waitFor(() => expect(Object.values(history)).toEqual([
+      { collections: { work: 1 }, aliases: { gh: 1, docs: 1 } },
+    ]));
+  });
+
+  it("opens an alias without waiting for the history to be saved", async () => {
+    navigator.locks.request = () => new Promise(() => {});
+    await enter("gh", "currentTab");
+    expect(chrome.tabs.update).toHaveBeenCalledExactlyOnceWith(3, { url: gh });
   });
 
   it("opens the most used alias in the current tab with a shortcut", async () => {

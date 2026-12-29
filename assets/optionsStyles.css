@@ -470,6 +470,69 @@
     font-size: 1.1rem;
   }
   
+  .usage-history {
+    margin-bottom: 25px;
+  }
+
+  .history-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 15px;
+  }
+
+  .history-header h3 {
+    margin: 0;
+  }
+
+  /* Browsers don't let the built-in arrow be moved, so this draws one further from the edge */
+  #history-range {
+    appearance: none;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2333ff33' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+  }
+
+  .history-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    margin: 15px 0 25px;
+    padding: 0;
+    list-style: none;
+    overflow: auto hidden;
+  }
+
+  .history-chart li {
+    flex: 1;
+    min-width: 20px;
+    text-align: center;
+  }
+
+  .history-bar {
+    background-color: var(--terminal-text);
+  }
+
+  .history-date {
+    display: flex;
+    justify-content: center;
+    height: 1.7em;
+    line-height: 1.6;
+    border-top: 1px solid var(--terminal-text-dim);
+    color: var(--terminal-text-dim);
+    white-space: nowrap;
+  }
+
+  /* These dates are wider than their column, so they end at its right edge */
+  .history-chart.month .history-date {
+    justify-content: flex-end;
+  }
+
+  .top-collections {
+    padding-left: 25px;
+  }
+
   /* Footer */
   footer {
     text-align: center;

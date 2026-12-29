@@ -106,7 +106,7 @@ chrome.omnibox.onInputEntered.addListener(async (text, disposition) => {
       if (aliases[aliasKey]) {
         handleAlias(text, aliases, searchTrigger, disposition, windowId);
       } else if (collections[aliasKey]) {
-        handleCollection(collections[aliasKey], aliases, searchTrigger, windowId);
+        handleCollection(aliasKey, collections[aliasKey], aliases, searchTrigger, windowId);
       } else {
         handleAlias(text, aliases, searchTrigger, disposition, windowId);
       }
