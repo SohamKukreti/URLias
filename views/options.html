@@ -101,6 +101,19 @@
             <span id="most-used-alias" class="stat-value">None</span>
           </div>
         </div>
+        <div class="usage-history">
+          <div class="history-header">
+            <h3>Alias Uses per Day</h3>
+            <select id="history-range" aria-label="Days to show">
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+            </select>
+            <span id="history-total" class="stat-value"></span>
+          </div>
+          <ol id="history-chart" class="history-chart"></ol>
+          <h3>Most Used Collections (last 90 days)</h3>
+          <ol id="top-collections" class="top-collections"></ol>
+        </div>
         <div class="form-group">
           <button id="reset-usage-btn" class="danger-btn">Reset Usage Statistics</button>
           <button id="reset-all-btn" class="danger-btn">Reset All Data</button>

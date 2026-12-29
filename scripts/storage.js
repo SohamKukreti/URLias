@@ -1,4 +1,5 @@
 import { defaultAliases } from "./builtIns.js";
+import { renameInHistory } from "./usageHistory.js";
 
 /* ---------- shared alias and collection storage helpers ---------- */
 
@@ -41,10 +42,12 @@ export async function updateAliasUrl(alias, newUrl) {
   return aliases;
 }
 
-// Also moves the usage count, so the alias keeps its statistics
-export function renameAlias(oldAlias, newAlias) {
-  return updateStorage(["aliases", "aliasUsage"], ({ aliases, aliasUsage }) => {
+// Also moves the usage count and history, so the alias keeps its statistics
+export async function renameAlias(oldAlias, newAlias) {
+  let renamed = false;
+  const data = await updateStorage(["aliases", "aliasUsage"], ({ aliases, aliasUsage }) => {
     if (!aliases[oldAlias]) return false;
+    renamed = true;
     aliases[newAlias] = aliases[oldAlias];
     delete aliases[oldAlias];
 
@@ -53,6 +56,8 @@ export function renameAlias(oldAlias, newAlias) {
       delete aliasUsage[oldAlias];
     }
   });
+  if (renamed) await renameInHistory("aliases", oldAlias, newAlias);
+  return data;
 }
 
 export async function deleteAlias(alias) {

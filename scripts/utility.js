@@ -1,4 +1,5 @@
 import { resolveAlias } from "./url.js";
+import { recordUse } from "./usageHistory.js";
 
 /* ---------- performance optimizations ---------- */
 
@@ -57,6 +58,8 @@ let storageCache = {
 /* ---------- usage tracking ---------- */
 
 export async function incrementAliasUsage(aliasName) {
+    recordUse("aliases", aliasName); // not awaited, so the alias opens right away
+
     try {
       // Update cache immediately for better UX
       storageCache.aliasUsage[aliasName] = (storageCache.aliasUsage[aliasName] || 0) + 1;
@@ -135,7 +138,9 @@ export async function incrementAliasUsage(aliasName) {
     }
   }
   
-  export async function handleCollection(collection, aliases, searchTrigger, windowId) {
+  export async function handleCollection(name, collection, aliases, searchTrigger, windowId) {
+    recordUse("collections", name);
+
     const websites = collection.split(",");
     // open each website in a new tab
     for (const website of websites){
