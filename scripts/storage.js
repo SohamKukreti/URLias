@@ -35,6 +35,7 @@ export async function addAlias(alias, url) {
 
 export async function updateAliasUrl(alias, newUrl) {
   const { aliases } = await updateStorage(["aliases"], (data) => {
+    if (!Object.hasOwn(data.aliases, alias)) return false;
     if (data.aliases[alias] === newUrl) return false;
     data.aliases[alias] = newUrl;
   });

@@ -116,6 +116,27 @@ chrome.omnibox.onInputEntered.addListener(async (text, disposition) => {
   }
 });
 
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "popup-url-edits") return;
+  let pending = {};
+  port.onMessage.addListener((edits) => {
+    pending = edits;
+  });
+  port.onDisconnect.addListener(async () => {
+    const edits = Object.entries(pending);
+    if (!edits.length) return;
+    const { aliases = {} } = await chrome.storage.sync.get("aliases");
+    let changed = false;
+    for (const [alias, url] of edits) {
+      // Skip aliases that were deleted or renamed in the meantime
+      if (Object.hasOwn(aliases, alias) && aliases[alias] !== url) {
+        aliases[alias] = url;
+        changed = true;
+      }
+    }
+    if (changed) await chrome.storage.sync.set({ aliases });
+  });
+});
 //Command shortcuts for quick access to most-used aliases
 const commandMap = {"quick-alias-1": 0, "quick-alias-2": 1, "quick-alias-3": 2 };
 chrome.commands.onCommand.addListener(async(command) => {
