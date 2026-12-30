@@ -15,6 +15,9 @@ describe("background script", () => {
       aliasUsage: { docs: 5, gh: 1 },
     };
     vi.stubGlobal("chrome", {
+      runtime: {
+        onConnect: { addListener: vi.fn() },
+      },
       omnibox: {
         setDefaultSuggestion: vi.fn(),
         onInputChanged: { addListener: vi.fn() },

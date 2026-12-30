@@ -23,14 +23,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const searchInput = document.getElementById("search-aliases");
   let currentAliases = {};
+  const pendingUrlEdits = {};
   let editPort = null;
-  function reportUrlEdit(alias, url) {
-    if (!editPort) {
-      editPort = chrome.runtime.connect({ name: "popup-url-edits" });
-      editPort.onDisconnect.addListener(() => { editPort = null; });
-    }
-    editPort.postMessage({ alias, url });
+  function sendPendingUrlEdits() {
+  if (!editPort) {
+    editPort = chrome.runtime.connect({ name: "popup-url-edits" });
+
+    editPort.onDisconnect.addListener(() => {
+      editPort = null;
+      if (Object.keys(pendingUrlEdits).length) sendPendingUrlEdits();
+    });
   }
+
+  editPort.postMessage(pendingUrlEdits);
+}
   function filterAliases(searchTerm) {
     const filteredEntries = Object.entries(currentAliases).filter(
       ([alias, url]) => {
@@ -85,17 +91,22 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".alias-url").forEach((div) => {
       div.addEventListener("input", (e) => {
         const alias = e.target.getAttribute("data-alias");
-        reportUrlEdit(alias, e.target.textContent.trim());
-      });
-      div.addEventListener("blur", (e) => {
-        const alias = e.target.getAttribute("data-alias");
         const newUrl = e.target.textContent.trim();
-        if (newUrl) {
-          storage.updateAliasUrl(alias, newUrl);
-        }
+        if (newUrl) pendingUrlEdits[alias] = newUrl;
+        else delete pendingUrlEdits[alias];
+        sendPendingUrlEdits();
       });
-      div.addEventListener("keydown",(e)=>{
-        if(e.key=='Enter'){
+
+      div.addEventListener("blur", async (e) => {
+        const alias = e.target.getAttribute("data-alias");
+        if (!Object.hasOwn(pendingUrlEdits, alias)) return;
+        await storage.updateAliasUrl(alias, pendingUrlEdits[alias]);
+        delete pendingUrlEdits[alias];
+        sendPendingUrlEdits();
+      });
+
+      div.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing) {
           e.preventDefault();
           div.blur();
         }
