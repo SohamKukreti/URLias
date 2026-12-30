@@ -1,0 +1,43 @@
+.toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: var(--terminal-highlight);
+  color: var(--terminal-text);
+  border: 1px solid var(--terminal-text);
+  padding: 15px 20px;
+  z-index: 1000;
+  font-family: var(--terminal-font);
+  box-shadow: 0 0 10px rgba(51, 255, 51, 0.5);
+}
+
+.confirm-box {
+  width: min(24rem, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 16px;
+  background: var(--terminal-bg);
+  color: var(--terminal-text);
+  border: 1px solid var(--terminal-text);
+  font-family: var(--terminal-font);
+}
+
+.confirm-box p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.confirm-actions button {
+  flex: 1;
+  min-width: 0;
+}
+
+.confirm-box::backdrop {
+  background: rgba(0, 0, 0, 0.75);
+}

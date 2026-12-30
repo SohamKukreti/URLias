@@ -1,4 +1,5 @@
-import { defaultAliases } from "./builtIns.js";
+import { createCollectionEditor } from "./collectionEditor.js";
+import * as storage from "./storage.js";
 import { handleAlias } from "./utility.js";
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -9,21 +10,17 @@ document.addEventListener("DOMContentLoaded", function () {
   const aliasList = document.getElementById("alias-list");
   const searchInput = document.getElementById("search-aliases");
   const sortSelect = document.getElementById("sort-aliases");
-  
+
   const loadDefaultsBtn = document.getElementById("load-defaults-btn");
   const exportBtn = document.getElementById("export-btn");
   const importBtn = document.getElementById("import-btn");
   const importFile = document.getElementById("import-file");
-  
+
   const searchTriggerInput = document.getElementById("search-trigger");
   const saveSearchTriggerBtn = document.getElementById("save-search-trigger");
-  
-  const collectionForm = document.getElementById("collection-form");
-  const collectionNameInput = document.getElementById("collection-name");
-  const collectionAliasesInput = document.getElementById("collection-aliases-input");
-  const collectionAliasesHidden = document.getElementById("collection-aliases");
+
   const collectionsList = document.getElementById("collections-list");
-  
+
   const totalAliasesSpan = document.getElementById("total-aliases");
   const totalCollectionsSpan = document.getElementById("total-collections");
   const mostUsedAliasSpan = document.getElementById("most-used-alias");
@@ -34,7 +31,17 @@ document.addEventListener("DOMContentLoaded", function () {
   let currentAliases = {};
   let currentCollections = {};
   let currentUsage = {};
-  let selectedAliases = [];
+
+  const collectionEditor = createCollectionEditor({
+    getAliases: () => currentAliases,
+    notify: showNotification,
+    onSaved: (name, collections) => {
+      currentCollections = collections;
+      showNotification(`Collection '${name}' saved!`);
+      displayCollections();
+      updateStatistics();
+    }
+  });
 
   // Load all data on startup
   loadAllData();
@@ -47,10 +54,9 @@ document.addEventListener("DOMContentLoaded", function () {
   exportBtn.addEventListener("click", exportData);
   importBtn.addEventListener("click", () => importFile.click());
   importFile.addEventListener("change", importData);
-  
+
   saveSearchTriggerBtn.addEventListener("click", saveSearchTrigger);
-  
-  collectionForm.addEventListener("submit", saveCollection);
+
   resetUsageBtn.addEventListener("click", resetUsage);
   resetAllBtn.addEventListener("click", resetAllData);
 
@@ -60,16 +66,16 @@ document.addEventListener("DOMContentLoaded", function () {
       const data = await chrome.storage.sync.get([
         "aliases", "collections", "aliasUsage", "searchTrigger"
       ]);
-      
+
       currentAliases = data.aliases || {};
       currentCollections = data.collections || {};
       currentUsage = data.aliasUsage || {};
-      
+
       displayAliases();
       displayCollections();
       loadSettings(data);
       updateStatistics();
-      renderHashtagInput();
+      collectionEditor.render();
     } catch (error) {
       console.error("Error loading data:", error);
     }
@@ -77,14 +83,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function displayAliases() {
     aliasList.innerHTML = "";
-    
+
     if (Object.keys(currentAliases).length === 0) {
       aliasList.innerHTML = '<div class="empty-state">No aliases found. Add some aliases to get started!</div>';
       return;
     }
 
     let sortedAliases = getSortedAliases();
-    
+
     for (const [alias, url] of sortedAliases) {
       const usage = currentUsage[alias] || 0;
       const div = document.createElement("div");
@@ -109,7 +115,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function getSortedAliases() {
     const entries = Object.entries(currentAliases);
     const sortMode = sortSelect.value;
-    
+
     switch (sortMode) {
       case "usage":
         return entries.sort((a, b) => (currentUsage[b[0]] || 0) - (currentUsage[a[0]] || 0));
@@ -135,7 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".test-btn").forEach((button) => {
       button.addEventListener("click", (e) => {
         const alias = e.target.getAttribute("data-alias");
-        handleAlias(alias, currentAliases, "search", false, null);
+        handleAlias(alias, currentAliases, "search", "newBackgroundTab", null);
       });
     });
 
@@ -156,7 +162,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const newAlias = e.target.textContent.trim();
         if (!newAlias || newAlias === oldAlias) return;
         if (currentAliases[newAlias]) {
-          alert(`Alias "${newAlias}" already exists.`);
+          showNotification(`Alias "${newAlias}" already exists.`);
           e.target.textContent = oldAlias;
           return;
         }
@@ -167,15 +173,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function handleSearch(e) {
     const searchTerm = e.target.value.toLowerCase().trim();
-    
+
     if (!searchTerm) {
       displayAliases();
       return;
     }
 
     const filteredAliases = Object.fromEntries(
-      Object.entries(currentAliases).filter(([alias, url]) => 
-        alias.toLowerCase().includes(searchTerm) || 
+      Object.entries(currentAliases).filter(([alias, url]) =>
+        alias.toLowerCase().includes(searchTerm) ||
         url.toLowerCase().includes(searchTerm)
       )
     );
@@ -191,88 +197,61 @@ document.addEventListener("DOMContentLoaded", function () {
     displayAliases();
   }
 
-  function saveAlias(event) {
+  async function saveAlias(event) {
     event.preventDefault();
-    
+
     const alias = aliasInput.value.trim();
     const url = urlInput.value.trim();
 
     if (!alias || !url) {
-      alert("Please fill in both fields.");
+      showNotification("Please fill in both fields.");
       return;
     }
 
-    if (currentAliases[alias]) {
-      alert(`Alias "${alias}" already exists.`);
+    const aliases = await storage.addAlias(alias, url);
+    if (!aliases) {
+      showNotification(`Alias "${alias}" already exists.`);
       return;
     }
 
-    currentAliases[alias] = url;
-    chrome.storage.sync.set({ aliases: currentAliases }, () => {
-      aliasInput.value = "";
-      urlInput.value = "";
-      displayAliases();
-      updateStatistics();
-      renderHashtagInput();
-      showNotification(`Alias "${alias}" added successfully!`);
-    });
+    aliasInput.value = "";
+    urlInput.value = "";
+    showUpdatedAliases(aliases);
+    showNotification(`Alias "${alias}" added successfully!`);
   }
 
-  function saveEditedAlias(alias, newUrl) {
-    currentAliases[alias] = newUrl;
-    chrome.storage.sync.set({ aliases: currentAliases }, () => {
-      showNotification(`Alias "${alias}" updated!`);
-    });
+  // Refresh everything on the page that depends on the aliases
+  function showUpdatedAliases(aliases) {
+    currentAliases = aliases;
+    displayAliases();
+    updateStatistics();
+    collectionEditor.render();
   }
 
-  function deleteAlias(alias) {
-    if (confirm(`Are you sure you want to delete the alias "${alias}"?`)) {
-      delete currentAliases[alias];
-      chrome.storage.sync.set({ aliases: currentAliases }, () => {
-        displayAliases();
-        updateStatistics();
-        renderHashtagInput();
-        showNotification(`Alias "${alias}" deleted!`);
-      });
+  async function saveEditedAlias(alias, newUrl) {
+    currentAliases = await storage.updateAliasUrl(alias, newUrl);
+    showNotification(`Alias "${alias}" updated!`);
+  }
+
+  async function deleteAlias(alias) {
+    if (await showConfirm(`Are you sure you want to delete the alias "${alias}"?`)) {
+      showUpdatedAliases(await storage.deleteAlias(alias));
+      showNotification(`Alias "${alias}" deleted!`);
     }
   }
 
-  function renameAlias(oldAlias, newAlias) {
-    currentAliases[newAlias] = currentAliases[oldAlias];
-    delete currentAliases[oldAlias];
-    
-    // Also update usage data
-    if (currentUsage[oldAlias]) {
-      currentUsage[newAlias] = currentUsage[oldAlias];
-      delete currentUsage[oldAlias];
-      chrome.storage.sync.set({ aliasUsage: currentUsage });
-    }
-    
-    chrome.storage.sync.set({ aliases: currentAliases }, () => {
-      displayAliases();
-      updateStatistics();
-      renderHashtagInput();
-      showNotification(`Alias renamed from "${oldAlias}" to "${newAlias}"!`);
-    });
+  async function renameAlias(oldAlias, newAlias) {
+    const { aliases, aliasUsage } = await storage.renameAlias(oldAlias, newAlias);
+    currentUsage = aliasUsage;
+    showUpdatedAliases(aliases);
+    showNotification(`Alias renamed from "${oldAlias}" to "${newAlias}"!`);
   }
 
-  function loadDefaults() {
-    if (confirm("This will add default aliases. Existing aliases will not be overwritten. Continue?")) {
-      let addedCount = 0;
-      
-      for (const [alias, url] of Object.entries(defaultAliases)) {
-        if (!currentAliases[alias]) {
-          currentAliases[alias] = url;
-          addedCount++;
-        }
-      }
-
-      chrome.storage.sync.set({ aliases: currentAliases }, () => {
-        displayAliases();
-        updateStatistics();
-        renderHashtagInput();
-        showNotification(`Added ${addedCount} default aliases!`);
-      });
+  async function loadDefaults() {
+    if (await showConfirm("This will add default aliases. Existing aliases will not be overwritten. Continue?")) {
+      const { aliases, addedCount } = await storage.addDefaultAliases();
+      showUpdatedAliases(aliases);
+      showNotification(`Added ${addedCount} default aliases!`);
     }
   }
 
@@ -294,21 +273,21 @@ document.addEventListener("DOMContentLoaded", function () {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    
+
     showNotification("Data exported successfully!");
   }
 
-  function importData(event) {
+  async function importData(event) {
     const file = event.target.files[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function (e) {
       try {
         const importData = JSON.parse(e.target.result);
-        
+
         if (!importData.aliases && !importData.collections) {
-          alert("Invalid backup file format.");
+          showNotification("Invalid backup file format.");
           return;
         }
 
@@ -318,7 +297,7 @@ document.addEventListener("DOMContentLoaded", function () {
           `Export Date: ${importData.exportDate || 'Unknown'}\n\n` +
           `This will merge with existing data.`;
 
-        if (confirm(confirmMessage)) {
+        if (await showConfirm(confirmMessage)) {
           // Merge aliases
           Object.assign(currentAliases, importData.aliases || {});
           Object.assign(currentCollections, importData.collections || {});
@@ -332,16 +311,16 @@ document.addEventListener("DOMContentLoaded", function () {
             displayAliases();
             displayCollections();
             updateStatistics();
-            renderHashtagInput();
+            collectionEditor.render();
             showNotification("Data imported successfully!");
           });
         }
       } catch (error) {
-        alert("Error reading backup file: " + error.message);
+        showNotification("Error reading backup file: " + error.message);
       }
     };
     reader.readAsText(file);
-    
+
     // Reset file input
     event.target.value = '';
   }
@@ -353,84 +332,11 @@ document.addEventListener("DOMContentLoaded", function () {
   function saveSearchTrigger() {
     const trigger = searchTriggerInput.value.trim();
     if (!trigger) {
-      alert("Search trigger word cannot be empty.");
+      showNotification("Search trigger word cannot be empty.");
       return;
     }
     chrome.storage.sync.set({ searchTrigger: trigger }, () => {
       showNotification(`Search trigger word set to '${trigger}'!`);
-    });
-  }
-
-  // Collection functions (simplified from popup.js)
-  function renderHashtagInput() {
-    collectionAliasesInput.innerHTML = "";
-    selectedAliases.forEach((alias, idx) => {
-      const tag = document.createElement("span");
-      tag.className = "hashtag-tag";
-      tag.textContent = alias;
-      
-      const remove = document.createElement("span");
-      remove.className = "remove-tag";
-      remove.textContent = "×";
-      remove.addEventListener("click", (e) => {
-        e.stopPropagation();
-        selectedAliases = selectedAliases.filter(a => a !== alias);
-        renderHashtagInput();
-        updateHiddenAliases();
-      });
-      tag.appendChild(remove);
-      collectionAliasesInput.appendChild(tag);
-    });
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.placeholder = selectedAliases.length ? "Add another alias..." : "Type alias name...";
-    input.addEventListener("keydown", function(e) {
-      if (e.key === "Enter" && this.value.trim()) {
-        e.preventDefault();
-        addAliasTag(this.value.trim());
-        this.value = "";
-      } else if (e.key === "Backspace" && !this.value && selectedAliases.length) {
-        selectedAliases.pop();
-        renderHashtagInput();
-        updateHiddenAliases();
-      }
-    });
-    collectionAliasesInput.appendChild(input);
-  }
-
-  function addAliasTag(alias) {
-    if (!selectedAliases.includes(alias)) {
-      selectedAliases.push(alias);
-      renderHashtagInput();
-      updateHiddenAliases();
-    }
-  }
-
-  function updateHiddenAliases() {
-    collectionAliasesHidden.value = selectedAliases.join(",");
-  }
-
-  function saveCollection(e) {
-    e.preventDefault();
-    const name = collectionNameInput.value.trim();
-    if (!name) {
-      alert("Collection name required");
-      return;
-    }
-    if (!selectedAliases.length) {
-      alert("Add at least one alias to the collection");
-      return;
-    }
-    
-    currentCollections[name] = selectedAliases.join(",");
-    chrome.storage.sync.set({ collections: currentCollections }, () => {
-      showNotification(`Collection '${name}' saved!`);
-      collectionNameInput.value = "";
-      selectedAliases = [];
-      renderHashtagInput();
-      displayCollections();
-      updateStatistics();
     });
   }
 
@@ -444,7 +350,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function renameCollection(oldName, newName) {
     currentCollections[newName] = currentCollections[oldName];
     delete currentCollections[oldName];
-    
+
     chrome.storage.sync.set({ collections: currentCollections }, () => {
       displayCollections();
       updateStatistics();
@@ -455,12 +361,12 @@ document.addEventListener("DOMContentLoaded", function () {
   function displayCollections() {
     collectionsList.innerHTML = "";
     const entries = Object.entries(currentCollections);
-    
+
     if (!entries.length) {
       collectionsList.innerHTML = '<div class="empty-state">No collections yet.</div>';
       return;
     }
-    
+
     for (const [name, aliasesStr] of entries) {
       const div = document.createElement("div");
       div.className = "collection-entry";
@@ -480,137 +386,168 @@ document.addEventListener("DOMContentLoaded", function () {
     addCollectionEventListeners();
   }
 
-  function addCollectionEventListeners() {
+  async function addCollectionEventListeners() {
     document.querySelectorAll(".delete-collection-btn").forEach((button) => {
-      button.addEventListener("click", (e) => {
-        const name = e.target.getAttribute("data-collection");
-        if (confirm(`Delete collection '${name}'?`)) {
-          delete currentCollections[name];
-          chrome.storage.sync.set({ collections: currentCollections }, () => {
-            displayCollections();
-            updateStatistics();
-            showNotification(`Collection '${name}' deleted!`);
-          });
-        }
-      });
-    });
-
-    document.querySelectorAll(".test-collection-btn").forEach((button) => {
       button.addEventListener("click", async (e) => {
         const name = e.target.getAttribute("data-collection");
-        const collection = currentCollections[name];
-        
-        try {
-          const websites = collection.split(",");
-          // open each website in a new tab
-          for (const website of websites) {
-            await handleAlias(website.trim(), currentAliases, "search", false, null);
-          }
-          showNotification(`Opened collection '${name}'`);
-        } catch (error) {
-          console.error('Error opening collection:', error);
-          showNotification(`Error opening collection: ${error.message}`);
+        if (await showConfirm(`Delete collection '${name}'?`)) {
+          currentCollections = await storage.deleteCollection(name);
+          displayCollections();
+          updateStatistics();
+          showNotification(`Collection '${name}' deleted!`);
         }
-      });
-    });
-
-    // Editable collection name fields
-    document.querySelectorAll(".collection-name").forEach((div) => {
-      div.addEventListener("blur", (e) => {
-        const oldName = e.target.getAttribute("data-collection");
-        const newName = e.target.textContent.trim();
-        if (!newName || newName === oldName) return;
-        if (currentCollections[newName]) {
-          alert(`Collection "${newName}" already exists.`);
-          e.target.textContent = oldName;
-          return;
-        }
-        renameCollection(oldName, newName);
-      });
-    });
-
-    // Editable collection aliases fields
-    document.querySelectorAll(".collection-aliases").forEach((div) => {
-      div.addEventListener("blur", (e) => {
-        const collectionName = e.target.getAttribute("data-collection");
-        const newAliases = e.target.textContent.trim();
-        if (newAliases && newAliases !== currentCollections[collectionName]) {
-          saveEditedCollection(collectionName, newAliases);
-        }
-      });
-    });
-  }
-
-  function updateStatistics() {
-    totalAliasesSpan.textContent = Object.keys(currentAliases).length;
-    totalCollectionsSpan.textContent = Object.keys(currentCollections).length;
-    
-    const mostUsed = Object.entries(currentUsage)
-      .sort((a, b) => b[1] - a[1])[0];
-    
-    mostUsedAliasSpan.textContent = mostUsed ? 
-      `${mostUsed[0]} (${mostUsed[1]} times)` : 
-      "None";
-  }
-
-  function resetUsage() {
-    if (confirm("Reset all usage statistics? This cannot be undone.")) {
-      chrome.storage.sync.set({ aliasUsage: {} }, () => {
-        currentUsage = {};
-        displayAliases();
-        updateStatistics();
-        showNotification("Usage statistics reset!");
-      });
-    }
-  }
-
-  function resetAllData() {
-    const confirmText = "DELETE ALL DATA";
-    const userInput = prompt(
-      `This will delete ALL aliases, collections, and settings!\n\n` +
-      `Type "${confirmText}" to confirm this action:`
-    );
-    
-    if (userInput === confirmText) {
-      chrome.storage.sync.clear(() => {
-        currentAliases = {};
-        currentCollections = {};
-        currentUsage = {};
-        selectedAliases = [];
-        
-        displayAliases();
-        displayCollections();
-        updateStatistics();
-        renderHashtagInput();
-        loadSettings({});
-        
-        showNotification("All data has been reset!");
-      });
-    }
-  }
-
-  function showNotification(message) {
-    // Create a simple notification
-    const notification = document.createElement('div');
-    notification.style.cssText = `
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      background: var(--terminal-highlight);
-      color: var(--terminal-text);
-      border: 1px solid var(--terminal-text);
-      padding: 15px 20px;
-      z-index: 1000;
-      font-family: var(--terminal-font);
-      box-shadow: 0 0 10px rgba(51, 255, 51, 0.5);
-    `;
-    notification.textContent = message;
-    document.body.appendChild(notification);
-    
-    setTimeout(() => {
-      if (notification.parentNode) {
-        notification.parentNode.removeChild(notification);
       }
-    }, 3000);
+      );
+  });
+
+document.querySelectorAll(".test-collection-btn").forEach((button) => {
+  button.addEventListener("click", async (e) => {
+    const name = e.target.getAttribute("data-collection");
+    const collection = currentCollections[name];
+
+    try {
+      const websites = collection.split(",");
+      // open each website in a new tab
+      for (const website of websites) {
+        await handleAlias(website.trim(), currentAliases, "search", "newBackgroundTab", null);
+      }
+      showNotification(`Opened collection '${name}'`);
+    } catch (error) {
+      console.error('Error opening collection:', error);
+      showNotification(`Error opening collection: ${error.message}`);
+    }
+  });
+});
+
+// Editable collection name fields
+document.querySelectorAll(".collection-name").forEach((div) => {
+  div.addEventListener("blur", (e) => {
+    const oldName = e.target.getAttribute("data-collection");
+    const newName = e.target.textContent.trim();
+    if (!newName || newName === oldName) return;
+    if (currentCollections[newName]) {
+      showNotification(`Collection "${newName}" already exists.`);
+      e.target.textContent = oldName;
+      return;
+    }
+    renameCollection(oldName, newName);
+  });
+});
+
+// Editable collection aliases fields
+document.querySelectorAll(".collection-aliases").forEach((div) => {
+  div.addEventListener("blur", (e) => {
+    const collectionName = e.target.getAttribute("data-collection");
+    const newAliases = e.target.textContent.trim();
+    if (newAliases && newAliases !== currentCollections[collectionName]) {
+      saveEditedCollection(collectionName, newAliases);
+    }
+  });
+});
   }
+
+function updateStatistics() {
+  totalAliasesSpan.textContent = Object.keys(currentAliases).length;
+  totalCollectionsSpan.textContent = Object.keys(currentCollections).length;
+
+  const mostUsed = Object.entries(currentUsage)
+    .sort((a, b) => b[1] - a[1])[0];
+
+  mostUsedAliasSpan.textContent = mostUsed ?
+    `${mostUsed[0]} (${mostUsed[1]} times)` :
+    "None";
+}
+
+async function resetUsage() {
+  if (await showConfirm("Reset all usage statistics? This cannot be undone.")) {
+    chrome.storage.sync.set({ aliasUsage: {} }, () => {
+      currentUsage = {};
+      displayAliases();
+      updateStatistics();
+      showNotification("Usage statistics reset!");
+    });
+  }
+}
+
+function resetAllData() {
+  const confirmText = "DELETE ALL DATA";
+  const userInput = prompt(
+    `This will delete ALL aliases, collections, and settings!\n\n` +
+    `Type "${confirmText}" to confirm this action:`
+  );
+
+  if (userInput === confirmText) {
+    chrome.storage.sync.clear(() => {
+      currentAliases = {};
+      currentCollections = {};
+      currentUsage = {};
+
+      displayAliases();
+      displayCollections();
+      updateStatistics();
+      collectionEditor.clear();
+      loadSettings({});
+
+      showNotification("All data has been reset!");
+    });
+  }
+}
+
+function showNotification(message) {
+  // Create a simple notification
+  const notification = document.createElement('div');
+  notification.className = "toast";
+  notification.textContent = message;
+  document.body.appendChild(notification);
+
+  setTimeout(() => {
+    if (notification.parentNode) {
+      notification.parentNode.removeChild(notification);
+    }
+  }, 3000);
+}
+
+function showConfirm(message) {
+  return new Promise((resolve) => {
+    const box = document.createElement("dialog");
+    box.className = "confirm-box";
+    box.setAttribute("aria-label", "Confirmation");
+
+    const text = document.createElement("p");
+    text.textContent = message;
+
+    const actions = document.createElement("div");
+    actions.className = "confirm-actions";
+
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+
+    const confirmButton = document.createElement("button");
+    confirmButton.type = "button";
+    confirmButton.textContent = "Confirm";
+
+    let settled = false;
+    function finish(confirmed) {
+      if (settled) return;
+      settled = true;
+      box.close();
+      box.remove();
+      resolve(confirmed);
+    }
+
+    cancel.addEventListener("click", () => finish(false));
+    confirmButton.addEventListener("click", () => finish(true));
+    box.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      finish(false);
+    });
+
+    actions.append(cancel, confirmButton);
+    box.append(text, actions);
+    document.body.append(box);
+    box.showModal();
+    cancel.focus();
+  });
+}
 });
