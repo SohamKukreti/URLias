@@ -1,4 +1,5 @@
 import { createCollectionEditor } from "./collectionEditor.js";
+import { createRow } from "./rows.js";
 import * as storage from "./storage.js";
 import { handleAlias } from "./utility.js";
 
@@ -93,20 +94,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     for (const [alias, url] of sortedAliases) {
       const usage = currentUsage[alias] || 0;
-      const div = document.createElement("div");
-      div.className = "alias-entry";
-      div.innerHTML = `
-        <div class="alias-info">
-          <div class="alias-name" contenteditable="true" data-alias="${alias}">${alias}</div>
-          <div class="alias-url" contenteditable="true" data-alias="${alias}">${url}</div>
-          <div class="alias-usage">Used ${usage} times</div>
-        </div>
-        <div class="alias-actions">
-          <button data-alias="${alias}" class="test-btn">Test</button>
-          <button data-alias="${alias}" class="delete-btn danger-btn">Delete</button>
-        </div>
-      `;
-      aliasList.appendChild(div);
+      const row = createRow("alias", alias, url);
+      row.querySelector(".alias-usage").textContent = `Used ${usage} times`;
+      aliasList.appendChild(row);
     }
 
     addAliasEventListeners();
@@ -368,19 +358,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     for (const [name, aliasesStr] of entries) {
-      const div = document.createElement("div");
-      div.className = "collection-entry";
-      div.innerHTML = `
-        <div class="collection-info">
-          <div class="collection-name editable" contenteditable="true" data-collection="${name}" title="Click to edit collection name">${name}</div>
-          <div class="collection-aliases editable" contenteditable="true" data-collection="${name}" title="Click to edit collection aliases">${aliasesStr}</div>
-        </div>
-        <div class="collection-actions">
-          <button data-collection="${name}" class="test-collection-btn">Test</button>
-          <button data-collection="${name}" class="delete-collection-btn danger-btn">Delete</button>
-        </div>
-      `;
-      collectionsList.appendChild(div);
+      collectionsList.appendChild(createRow("collection", name, aliasesStr));
     }
 
     addCollectionEventListeners();
