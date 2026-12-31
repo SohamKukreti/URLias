@@ -29,7 +29,7 @@ export function createCollectionEditor({
       const tag = document.createElement("span");
       tag.className = "hashtag-tag";
       tag.textContent = alias;
-      if (highlightSaved && idx === 0 && getAliases()[alias]) {
+      if (highlightSaved && idx === 0 && Object.hasOwn(getAliases(), alias)) {
         tag.title = "Recommended: This matches a saved alias.";
         tag.style.borderColor = "#33ff33";
         tag.style.boxShadow = "0 0 4px #33ff33";
@@ -56,7 +56,7 @@ export function createCollectionEditor({
     input.addEventListener("input", function() {
       showAliasSuggestions(this.value);
       if (!highlightSaved) return;
-      if (selectedAliases.length === 0 && getAliases()[this.value.trim()]) {
+      if (selectedAliases.length === 0 && Object.hasOwn(getAliases(), this.value.trim())) {
         this.style.borderColor = "#33ff33";
         this.title = "Recommended: This matches a saved alias.";
       } else {

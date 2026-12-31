@@ -2,13 +2,16 @@ import { defaultAliases } from "./builtIns.js";
 
 /* ---------- shared alias and collection storage helpers ---------- */
 
-// Updates run one after another, so a quick second edit cannot overwrite the first one
-let lastUpdate = Promise.resolve();
+// Runs one update at a time across the popup, the options page and the background
+// script, so none of them can overwrite what another one is saving
+function withStorageLock(operation) {
+  return navigator.locks.request("urlias-storage", operation);
+}
 
 // Reads the given keys, lets `change` edit them, then saves them.
 // Nothing is saved when `change` returns false. Resolves to the data.
 function updateStorage(keys, change) {
-  const update = lastUpdate.then(async () => {
+  return withStorageLock(async () => {
     const data = await chrome.storage.sync.get(keys);
     for (const key of keys) {
       data[key] = data[key] || {};
@@ -18,15 +21,13 @@ function updateStorage(keys, change) {
     }
     return data;
   });
-  lastUpdate = update.catch(() => {}); // one failed update must not block the next ones
-  return update;
 }
 
 // Resolves to the new aliases, or to null if the alias already exists
 export async function addAlias(alias, url) {
   let exists = false;
   const { aliases } = await updateStorage(["aliases"], (data) => {
-    exists = Boolean(data.aliases[alias]);
+    exists = Object.hasOwn(data.aliases, alias);
     if (exists) return false;
     data.aliases[alias] = url;
   });
@@ -44,11 +45,11 @@ export async function updateAliasUrl(alias, newUrl) {
 // Also moves the usage count, so the alias keeps its statistics
 export function renameAlias(oldAlias, newAlias) {
   return updateStorage(["aliases", "aliasUsage"], ({ aliases, aliasUsage }) => {
-    if (!aliases[oldAlias]) return false;
+    if (!Object.hasOwn(aliases, oldAlias)) return false;
     aliases[newAlias] = aliases[oldAlias];
     delete aliases[oldAlias];
 
-    if (aliasUsage[oldAlias]) {
+    if (Object.hasOwn(aliasUsage, oldAlias)) {
       aliasUsage[newAlias] = aliasUsage[oldAlias];
       delete aliasUsage[oldAlias];
     }
@@ -67,7 +68,7 @@ export async function addDefaultAliases() {
   let addedCount = 0;
   const { aliases } = await updateStorage(["aliases"], (data) => {
     for (const [alias, url] of Object.entries(defaultAliases)) {
-      if (!data.aliases[alias]) {
+      if (!Object.hasOwn(data.aliases, alias)) {
         data.aliases[alias] = url;
         addedCount++;
       }
@@ -83,9 +84,50 @@ export async function saveCollection(name, aliasNames) {
   return collections;
 }
 
+export async function updateCollection(name, aliasesStr) {
+  const { collections } = await updateStorage(["collections"], (data) => {
+    data.collections[name] = aliasesStr;
+  });
+  return collections;
+}
+
+export async function renameCollection(oldName, newName) {
+  const { collections } = await updateStorage(["collections"], (data) => {
+    if (!Object.hasOwn(data.collections, oldName)) return false;
+    data.collections[newName] = data.collections[oldName];
+    delete data.collections[oldName];
+  });
+  return collections;
+}
+
 export async function deleteCollection(name) {
   const { collections } = await updateStorage(["collections"], (data) => {
     delete data.collections[name];
   });
   return collections;
+}
+
+export async function countAliasUse(alias) {
+  const { aliasUsage } = await updateStorage(["aliasUsage"], (data) => {
+    const count = Object.hasOwn(data.aliasUsage, alias) ? data.aliasUsage[alias] : 0;
+    data.aliasUsage[alias] = count + 1;
+  });
+  return aliasUsage;
+}
+
+// Adds the backup to what is saved now. Entries in the backup win.
+export function importBackup(backup) {
+  return updateStorage(["aliases", "collections", "aliasUsage"], (data) => {
+    for (const key of Object.keys(data)) {
+      Object.assign(data[key], backup[key] || {});
+    }
+  });
+}
+
+export function resetUsage() {
+  return withStorageLock(() => chrome.storage.sync.set({ aliasUsage: {} }));
+}
+
+export function resetAll() {
+  return withStorageLock(() => chrome.storage.sync.clear());
 }

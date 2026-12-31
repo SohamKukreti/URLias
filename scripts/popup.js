@@ -1,4 +1,5 @@
 import { createCollectionEditor } from "./collectionEditor.js";
+import { createRow } from "./rows.js";
 import * as storage from "./storage.js";
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -51,16 +52,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     for (const [alias, url] of Object.entries(aliases)) {
-      const div = document.createElement("div");
-      div.className = "alias-entry";
-      div.innerHTML = `
-        <div class="alias-name" contenteditable="true" data-alias="${alias}">${alias}</div>:
-        <div class="alias-url" contenteditable="true" data-alias="${alias}">${url}</div>
-        <div class="alias-actions">
-          <button data-alias="${alias}" class="delete-btn">Delete</button>
-        </div>
-      `;
-      aliasList.appendChild(div);
+      aliasList.appendChild(createRow("alias", alias, url));
     }
 
     // Add event listeners for delete buttons and editable fields
@@ -90,7 +82,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const oldAlias = e.target.getAttribute("data-alias");
         const newAlias = e.target.textContent.trim();
         if (!newAlias || newAlias === oldAlias) return;
-        if (currentAliases[newAlias]) {
+        if (Object.hasOwn(currentAliases, newAlias)) {
           showNotification(`Alias "${newAlias}" already exists.`);
           e.target.textContent = oldAlias;
           return;

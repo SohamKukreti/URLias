@@ -1,4 +1,5 @@
 import { createCollectionEditor } from "./collectionEditor.js";
+import { createRow } from "./rows.js";
 import * as storage from "./storage.js";
 import { handleAlias } from "./utility.js";
 
@@ -92,24 +93,17 @@ document.addEventListener("DOMContentLoaded", function () {
     let sortedAliases = getSortedAliases();
 
     for (const [alias, url] of sortedAliases) {
-      const usage = currentUsage[alias] || 0;
-      const div = document.createElement("div");
-      div.className = "alias-entry";
-      div.innerHTML = `
-        <div class="alias-info">
-          <div class="alias-name" contenteditable="true" data-alias="${alias}">${alias}</div>
-          <div class="alias-url" contenteditable="true" data-alias="${alias}">${url}</div>
-          <div class="alias-usage">Used ${usage} times</div>
-        </div>
-        <div class="alias-actions">
-          <button data-alias="${alias}" class="test-btn">Test</button>
-          <button data-alias="${alias}" class="delete-btn danger-btn">Delete</button>
-        </div>
-      `;
-      aliasList.appendChild(div);
+      const usage = getUsage(alias);
+      const row = createRow("alias", alias, url);
+      row.querySelector(".alias-usage").textContent = `Used ${usage} times`;
+      aliasList.appendChild(row);
     }
 
     addAliasEventListeners();
+  }
+
+  function getUsage(alias) {
+    return Object.hasOwn(currentUsage, alias) ? currentUsage[alias] : 0;
   }
 
   function getSortedAliases() {
@@ -118,7 +112,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     switch (sortMode) {
       case "usage":
-        return entries.sort((a, b) => (currentUsage[b[0]] || 0) - (currentUsage[a[0]] || 0));
+        return entries.sort((a, b) => getUsage(b[0]) - getUsage(a[0]));
       case "recent":
         // For now, just reverse alphabetical - could be enhanced with timestamps
         return entries.sort((a, b) => b[0].localeCompare(a[0]));
@@ -161,7 +155,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const oldAlias = e.target.getAttribute("data-alias");
         const newAlias = e.target.textContent.trim();
         if (!newAlias || newAlias === oldAlias) return;
-        if (currentAliases[newAlias]) {
+        if (Object.hasOwn(currentAliases, newAlias)) {
           showNotification(`Alias "${newAlias}" already exists.`);
           e.target.textContent = oldAlias;
           return;
@@ -298,22 +292,12 @@ document.addEventListener("DOMContentLoaded", function () {
           `This will merge with existing data.`;
 
         if (await showConfirm(confirmMessage)) {
-          // Merge aliases
-          Object.assign(currentAliases, importData.aliases || {});
-          Object.assign(currentCollections, importData.collections || {});
-          Object.assign(currentUsage, importData.aliasUsage || {});
-
-          chrome.storage.sync.set({
-            aliases: currentAliases,
-            collections: currentCollections,
-            aliasUsage: currentUsage
-          }, () => {
-            displayAliases();
-            displayCollections();
-            updateStatistics();
-            collectionEditor.render();
-            showNotification("Data imported successfully!");
-          });
+          const data = await storage.importBackup(importData);
+          currentCollections = data.collections;
+          currentUsage = data.aliasUsage;
+          displayCollections();
+          showUpdatedAliases(data.aliases);
+          showNotification("Data imported successfully!");
         }
       } catch (error) {
         showNotification("Error reading backup file: " + error.message);
@@ -340,22 +324,16 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function saveEditedCollection(collectionName, newAliases) {
-    currentCollections[collectionName] = newAliases;
-    chrome.storage.sync.set({ collections: currentCollections }, () => {
-      showNotification(`Collection '${collectionName}' updated!`);
-    });
+  async function saveEditedCollection(collectionName, newAliases) {
+    currentCollections = await storage.updateCollection(collectionName, newAliases);
+    showNotification(`Collection '${collectionName}' updated!`);
   }
 
-  function renameCollection(oldName, newName) {
-    currentCollections[newName] = currentCollections[oldName];
-    delete currentCollections[oldName];
-
-    chrome.storage.sync.set({ collections: currentCollections }, () => {
-      displayCollections();
-      updateStatistics();
-      showNotification(`Collection renamed from "${oldName}" to "${newName}"!`);
-    });
+  async function renameCollection(oldName, newName) {
+    currentCollections = await storage.renameCollection(oldName, newName);
+    displayCollections();
+    updateStatistics();
+    showNotification(`Collection renamed from "${oldName}" to "${newName}"!`);
   }
 
   function displayCollections() {
@@ -368,19 +346,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     for (const [name, aliasesStr] of entries) {
-      const div = document.createElement("div");
-      div.className = "collection-entry";
-      div.innerHTML = `
-        <div class="collection-info">
-          <div class="collection-name editable" contenteditable="true" data-collection="${name}" title="Click to edit collection name">${name}</div>
-          <div class="collection-aliases editable" contenteditable="true" data-collection="${name}" title="Click to edit collection aliases">${aliasesStr}</div>
-        </div>
-        <div class="collection-actions">
-          <button data-collection="${name}" class="test-collection-btn">Test</button>
-          <button data-collection="${name}" class="delete-collection-btn danger-btn">Delete</button>
-        </div>
-      `;
-      collectionsList.appendChild(div);
+      collectionsList.appendChild(createRow("collection", name, aliasesStr));
     }
 
     addCollectionEventListeners();
@@ -425,7 +391,7 @@ document.querySelectorAll(".collection-name").forEach((div) => {
     const oldName = e.target.getAttribute("data-collection");
     const newName = e.target.textContent.trim();
     if (!newName || newName === oldName) return;
-    if (currentCollections[newName]) {
+    if (Object.hasOwn(currentCollections, newName)) {
       showNotification(`Collection "${newName}" already exists.`);
       e.target.textContent = oldName;
       return;
@@ -460,16 +426,15 @@ function updateStatistics() {
 
 async function resetUsage() {
   if (await showConfirm("Reset all usage statistics? This cannot be undone.")) {
-    chrome.storage.sync.set({ aliasUsage: {} }, () => {
-      currentUsage = {};
-      displayAliases();
-      updateStatistics();
-      showNotification("Usage statistics reset!");
-    });
+    await storage.resetUsage();
+    currentUsage = {};
+    displayAliases();
+    updateStatistics();
+    showNotification("Usage statistics reset!");
   }
 }
 
-function resetAllData() {
+async function resetAllData() {
   const confirmText = "DELETE ALL DATA";
   const userInput = prompt(
     `This will delete ALL aliases, collections, and settings!\n\n` +
@@ -477,19 +442,18 @@ function resetAllData() {
   );
 
   if (userInput === confirmText) {
-    chrome.storage.sync.clear(() => {
-      currentAliases = {};
-      currentCollections = {};
-      currentUsage = {};
+    await storage.resetAll();
+    currentAliases = {};
+    currentCollections = {};
+    currentUsage = {};
 
-      displayAliases();
-      displayCollections();
-      updateStatistics();
-      collectionEditor.clear();
-      loadSettings({});
+    displayAliases();
+    displayCollections();
+    updateStatistics();
+    collectionEditor.clear();
+    loadSettings({});
 
-      showNotification("All data has been reset!");
-    });
+    showNotification("All data has been reset!");
   }
 }
 

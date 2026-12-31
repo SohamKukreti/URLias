@@ -103,9 +103,9 @@ chrome.omnibox.onInputEntered.addListener(async (text, disposition) => {
       const parts = text.trim().split(/\s+/);
       const aliasKey = parts[0];
       
-      if (aliases[aliasKey]) {
+      if (Object.hasOwn(aliases, aliasKey)) {
         handleAlias(text, aliases, searchTrigger, disposition, windowId);
-      } else if (collections[aliasKey]) {
+      } else if (Object.hasOwn(collections, aliasKey)) {
         handleCollection(collections[aliasKey], aliases, searchTrigger, windowId);
       } else {
         handleAlias(text, aliases, searchTrigger, disposition, windowId);

@@ -1,3 +1,4 @@
+import { countAliasUse } from "./storage.js";
 import { resolveAlias } from "./url.js";
 
 /* ---------- performance optimizations ---------- */
@@ -58,15 +59,8 @@ let storageCache = {
 
 export async function incrementAliasUsage(aliasName) {
     try {
-      // Update cache immediately for better UX
-      storageCache.aliasUsage[aliasName] = (storageCache.aliasUsage[aliasName] || 0) + 1;
-      
-      // Save to storage asynchronously (don't await)
-      chrome.storage.sync.get("aliasUsage", (data) => {
-        const usage = data.aliasUsage || {};
-        usage[aliasName] = storageCache.aliasUsage[aliasName];
-        chrome.storage.sync.set({ aliasUsage: usage });
-      });
+      // The cache reloads by itself when the new count is saved
+      await countAliasUse(aliasName);
     } catch (error) {
       console.error("Error incrementing alias usage:", error);
     }
@@ -79,7 +73,7 @@ export async function incrementAliasUsage(aliasName) {
     const aliasesWithUsage = Object.keys(aliases).map(alias => ({
       name: alias,
       url: aliases[alias],
-      usage: usage[alias] || 0
+      usage: Object.hasOwn(usage, alias) ? usage[alias] : 0
     }));
     
     // Sort by usage count (descending) and return top aliases
@@ -104,7 +98,7 @@ export async function incrementAliasUsage(aliasName) {
     sortedAliasesCache = Object.entries(aliases).map(([alias, url]) => ({
       alias,
       url,
-      usage: usage[alias] || 0
+      usage: Object.hasOwn(usage, alias) ? usage[alias] : 0
     })).sort((a, b) => b.usage - a.usage);
     
     lastSortTime = now;
