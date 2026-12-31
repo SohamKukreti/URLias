@@ -70,6 +70,7 @@ The same files run in Chrome and Firefox, so try your change in both.
 | `scripts/background.js` | Background script: omnibox suggestions, navigation and shortcuts |
 | `scripts/utility.js` | Shared logic: storage cache, alias handling, URL building |
 | `scripts/storage.js` | Saves, renames and deletes aliases and collections (popup and options page) |
+| `scripts/rows.js` | Builds the rows of the alias and collection lists from the `<template>`s in `views/` |
 | `scripts/collectionEditor.js` | The "new collection" form (popup and options page) |
 | `scripts/builtIns.js` | Built-in site search templates and default aliases |
 | `scripts/popup.js`, `views/popup.html` | The toolbar popup |
